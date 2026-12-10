@@ -27,3 +27,12 @@
 - 低频主观量化定位；买入指令 = L2 决策卡片聚合（同源，无第二套推荐逻辑）。
 - 主仓位 turn_low 分散，pitch 高分仅卫星仓；牛散人格输出不构成投资建议。
 - 改动后必须回归验证（页面 200 / API 200 / 语法检查）。
+
+## Git 版本监管（强制）
+
+- 项目以 git 为唯一可信基线（当前基线 tag：`baseline-20261210`）。
+- **任何代码/配置改动完成后必须提交**：`git add -A && git commit -m "<改动说明>"`。
+- 禁止提交假数据或临时产物；`*.bak / *.log / *.pid` 已被 .gitignore 排除。
+- 修改 `/tmp/dsh/nginx_runtime.conf` 等运行时配置后，必须同步回 `deploy/` 目录一并提交。
+- 开工前先跑 `bash scripts/git_guard.sh`：若有非预期 diff，说明上次改动未留痕或被污染，
+  先用 `git checkout -- <file>` 还原再继续，禁止在脏工作区上叠加修改。
