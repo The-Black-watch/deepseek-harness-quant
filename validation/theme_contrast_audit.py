@@ -26,11 +26,30 @@ AUDIT_JS = r"""
     var p = m[1].split(',').map(x=>parseFloat(x)); return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}; }
   function lum(c){ var f=v=>{v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4);};
     return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b); }
+  // 渐变/图案底：取第一个颜色停止点作为近似底色（★旧实现直接跳过 → 品牌渐变面上的
+  // 深色文字漏检，用户实测「市场拥挤度 2.8%」旁的说明文字压在蓝色渐变上看不见）
+  function bgFromImage(cs){
+    var bi = cs.backgroundImage;
+    if (!bi || bi === 'none') return null;
+    var m = bi.match(/rgba?\([^)]+\)/);
+    return m ? rgb(m[0]) : null;
+  }
+  function blend(fg, bg){
+    if (fg.a >= 0.999) return fg;
+    return {r: fg.r*fg.a + bg.r*(1-fg.a), g: fg.g*fg.a + bg.g*(1-fg.a),
+            b: fg.b*fg.a + bg.b*(1-fg.a), a: 1};
+  }
   function bgOf(el){
     var n = el;
     while (n && n !== document.documentElement) {
       var cs = getComputedStyle(n);
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;  // 渐变底跳过
+      // 渐变文字（background-clip:text）不是真实底色，跳过这一层继续往上找
+      if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') { n = n.parentElement; continue; }
+      var gi = bgFromImage(cs);
+      if (gi) {
+        var self = rgb(cs.backgroundColor);
+        return (self && self.a > 0.55) ? blend(self, gi) : gi;   // 半透明白/黑叠在渐变上
+      }
       var c = rgb(cs.backgroundColor);
       if (c && c.a > 0.55) return c;
       n = n.parentElement;
@@ -45,7 +64,10 @@ AUDIT_JS = r"""
     var cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none') return;
     var fg = rgb(cs.color); if (!fg) return;
+    if (fg.a === 0) return;                                   // 透明字（渐变文字/图标）跳过
+    if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') return;
     var bg = bgOf(el); if (!bg) return;
+    fg = blend(fg, bg);
     var L1 = lum(fg), L2 = lum(bg);
     var ratio = (Math.max(L1,L2)+0.05) / (Math.min(L1,L2)+0.05);
     if (ratio < 2.2) bad.push({
@@ -60,7 +82,6 @@ AUDIT_JS = r"""
     var r = el.getBoundingClientRect();
     if (r.width * r.height < 5000) return;
     var cs = getComputedStyle(el);
-    if (cs.backgroundImage && cs.backgroundImage !== 'none') return;
     var c = rgb(cs.backgroundColor);
     if (!c || c.a < 0.5) return;
     if ((c.r*0.299 + c.g*0.587 + c.b*0.114) < 110) {

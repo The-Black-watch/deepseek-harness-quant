@@ -56,6 +56,17 @@ body { background: radial-gradient(1200px 800px at 70% -10%, rgba(94,106,210,.13
   background: linear-gradient(90deg, var(--navy2), #8b5cf6 40%, transparent); border-radius:var(--r-md) var(--r-md) 0 0; }
 /* ★#403 渐变蓝条柔化：摘要条深蓝渐变太突兀 → 降低起始色深度 + 收窄跨度 */
 .v2-summary { background: linear-gradient(120deg, #5e6ad2 0%, #6b5cd2 55%, #8b5cf6 100%); box-shadow: 0 8px 26px -12px rgba(94,106,210,.45); }
+
+/* ★浅色主题补丁：品牌渐变条（蓝/紫）上的文字必须走"浅色语义"。
+   全局 token 在浅色主题下已改为深色（浅底可读），压在渐变上会看不见
+   （用户实测：「市场拥挤度 2.8%」旁的说明文字、滞后计数不可读）。
+   用「局部重定义 CSS 变量」修复，不动任何内联 style，也不影响渐变外的元素。 */
+.v2-summary { --muted: rgba(255,255,255,.86); --navy: #ffffff; --txt: #ffffff;
+              --navy2: #e6e9ff; --gold: #fde68a; --green: #bbf7d0; --red: #fecaca;
+              --line: rgba(255,255,255,.28); }
+.v2-summary .mini, .v2-summary .tag { color: rgba(255,255,255,.88); }
+.v2-summary b, .v2-summary strong { color: #ffffff; }
+.v2-summary a { color: #ffffff; text-decoration: underline; }
 .v2-kpi .kp { position:relative; }
 .v2-kpi .kp::before { content:""; position:absolute; top:1px; left:1px; right:1px; height:2px;
   background: linear-gradient(90deg, var(--navy2), #8b5cf6 40%, transparent); border-radius:var(--r-md) var(--r-md) 0 0; }
@@ -79,7 +90,7 @@ body { background: radial-gradient(1200px 800px at 70% -10%, rgba(94,106,210,.13
 .st-done { font-size:12px; padding:2px 9px; border-radius:6px; font-weight:600; white-space:nowrap; }
 .st-buy { background:rgba(235,87,87,.12); color:#dc2626; }
 .st-drop { background:#ffffff; color:#6b7280; }
-.v2-btn-undo { background: linear-gradient(135deg, #9aa1b1, #d7dae4); }
+.v2-btn-undo { background:#eceef4; color:#39404f; border:1px solid #d7dae4; }   /* 浅色主题：次级按钮（白字压浅灰渐变不可读） */
 
 /* 2026-08-13 #289 总指挥英文规范落地（设计语言 v2——深色侧边栏 + 浅色内容）
    规范原文：dark sidebar #f4f4f5 + light content #f4f4f5 / sidebar 256px / nav #a1a1aa /

@@ -154,6 +154,19 @@ def main():
             skipped += 1
             continue
         todo.append((code, name))
+    # ★2026-12-10 用户要求：主板优先（非创业板300/301、科创板688/689），组内小盘股优先。
+    # 小盘 proxy：库内近 20 日日均成交额（volume×close）升序；无 proxy 的排最后（保守不插队）。
+    try:
+        con = sqlite3.connect(DB_PATH)
+        proxy = dict(con.execute(
+            "SELECT code, AVG(volume*close) FROM daily_bar WHERE date >= '2026-11-01' GROUP BY code"))
+        con.close()
+    except Exception:
+        proxy = {}
+    MAIN = ("000", "001", "002", "600", "601", "603", "605")
+    todo.sort(key=lambda it: (0 if it[0][:3] in MAIN else 1,
+                              proxy.get(it[0], float("inf"))))
+    log(f"  排序: 主板 {sum(1 for t in todo if t[0][:3] in MAIN)} 只优先, 创业板/科创板靠后; 组内按成交额升序(小盘优先)")
     log(f"[2/3] 待下载 {len(todo)} 只, 已完成跳过 {skipped} 只")
 
     cache = get_cache()

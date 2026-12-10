@@ -51,7 +51,20 @@ MIN_DAYS = 60        # 次新过滤
 
 
 def _ro(db):
-    return sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=3)
+    """只读连接。
+
+    ★修复（2026-12-10）：`immutable=1` 在**有写入方正在提交**时会读到半成品镜像，
+      报 `database disk image is malformed`（实测：数据更新跑 fetch_all_2y 期间
+      /api/live/ranks 直接 500）。改为：优先普通只读连接（读得到就用它），
+      打不开再退回 immutable；并放宽 busy 等待，避免短暂写锁直接失败。
+    """
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=15)
+        con.execute("PRAGMA query_only=1")
+        con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # 探活（触发真实读）
+        return con
+    except Exception:
+        return sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=5)
 
 
 def _latest(pattern, subdir="logs"):
