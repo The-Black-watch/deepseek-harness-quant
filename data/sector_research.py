@@ -79,7 +79,11 @@ def _load_sector_detail():
     for code, ind in rows:
         c = str(code).strip()
         if len(c) >= 6 and ind:
-            m[c] = (ind[:3], ind[3:])
+            # ★修复：原实现把行业名硬切成 (前3字, 其余)——"交通运输"→("交通运","输")、
+            #   "开发区"→("开发区","")，板块列表/诊断里名称全部错乱。
+            #   stock_basic.industry 本身就是板块名（无独立代码列），代码与名称同取行业全名。
+            ind = str(ind).strip()
+            m[c] = (ind, ind)
     return m
 
 

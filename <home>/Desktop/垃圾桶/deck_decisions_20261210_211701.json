@@ -1,0 +1,123 @@
+[
+ {
+  "date": "2026-12-10",
+  "code": "000823.SZ",
+  "action": "buy",
+  "ts": "2026-12-10 12:10:52",
+  "note": "Pitch 审批买入",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 43.3
+ },
+ {
+  "date": "2026-12-10",
+  "code": "000995.SZ",
+  "action": "buy",
+  "ts": "2026-12-10 12:11:11",
+  "note": "Pitch 审批买入",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 43.3
+ },
+ {
+  "date": "2026-12-10",
+  "code": "600127.SH",
+  "action": "buy",
+  "ts": "2026-12-10 12:11:23",
+  "note": "Pitch 审批买入",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 43.3
+ },
+ {
+  "date": "2026-12-10",
+  "code": "603163.SH",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-L0-tech",
+  "target": null,
+  "stop": null,
+  "env_level": "不适合买入",
+  "env_score": 30.0
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST006",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST000",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST001",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST005",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST002",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST003",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ },
+ {
+  "date": "2026-12-10",
+  "code": "TEST004",
+  "action": "buy",
+  "ts": "2026-12-10 21:17:01",
+  "note": "stress-conc",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 53.1
+ }
+]

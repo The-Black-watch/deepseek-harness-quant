@@ -25,7 +25,9 @@ PASS, WARN, FAIL = [], [], []
 
 
 def check(name, ok, detail=""):
-    (PASS if ok else FAIL).append((name, detail))
+    # ★修复：detail 原来无条件带出，通过项也会打印 "缺失: xxx" 之类与人眼相反的明细
+    #   → 只在未通过时保留明细，通过项不显示（汇总区仍分别列出 PASS/FAIL）
+    (PASS if ok else FAIL).append((name, detail if not ok else ""))
 
 
 def warn(name, detail):

@@ -201,3 +201,66 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initFold);
   else initFold();
 })();
+
+/* ══════════════════════════════════════════════════════════════
+   ★移动端适配 (mobile)：窄屏(<=720px)默认收起侧栏，展开带遮罩，
+     点击导航项/遮罩自动收起。复用现有 sb-collapsed 机制，不改业务逻辑。
+   ══════════════════════════════════════════════════════════════ */
+(function () {
+  var MOBILE = window.matchMedia('(max-width: 720px)');
+  function ensureMask() {
+    var mask = document.getElementById('sb-mobile-mask');
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.id = 'sb-mobile-mask';
+      mask.className = 'sb-mobile-mask';
+      document.body.appendChild(mask);
+      mask.addEventListener('click', function () {
+        document.body.classList.remove('sb-mobile-open');
+        document.body.classList.add('sb-collapsed');
+        var open = document.getElementById('sb-toggle-open');
+        if (open) open.style.display = 'flex';
+      });
+    }
+    return mask;
+  }
+  function applyMobile() {
+    ensureMask();
+    if (MOBILE.matches) {
+      // 手机：默认收起，显示展开按钮
+      document.body.classList.add('sb-collapsed');
+      document.body.classList.remove('sb-mobile-open');
+      var open = document.getElementById('sb-toggle-open');
+      if (open) open.style.display = 'flex';
+    } else {
+      document.body.classList.remove('sb-mobile-open');
+    }
+  }
+  // 导航点击后自动收起（手机端）
+  document.addEventListener('click', function (e) {
+    if (!MOBILE.matches) return;
+    var a = e.target.closest ? e.target.closest('.sb-item') : null;
+    if (a) {
+      document.body.classList.remove('sb-mobile-open');
+      document.body.classList.add('sb-collapsed');
+      var open = document.getElementById('sb-toggle-open');
+      if (open) open.style.display = 'flex';
+    }
+  });
+  // 展开按钮点击时：显示遮罩（在原有 setCollapsed(false) 之后触发）
+  document.addEventListener('click', function (e) {
+    if (!MOBILE.matches) return;
+    var btn = e.target.closest ? e.target.closest('#sb-toggle-open') : null;
+    if (btn) {
+      document.body.classList.remove('sb-collapsed');
+      document.body.classList.add('sb-mobile-open');
+      btn.style.display = 'none';
+    }
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', applyMobile);
+  } else {
+    applyMobile();
+  }
+  MOBILE.addEventListener('change', applyMobile);
+})();

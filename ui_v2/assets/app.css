@@ -370,3 +370,34 @@ div:empty[id$="-box"]:not(#chain-box) { animation: lw-loading-breathe 1.6s var(-
 }
 .tl-gauge-marker { animation: tl-marker-breathe 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .tl-gauge-marker { animation:none; } }
+
+/* ══════════════════════════════════════════════════════════════
+   ★移动端适配 (mobile) — 手机看板：默认收起侧栏，内容区全宽
+   仅 CSS 覆盖 + 配套 sidebar.js 折叠逻辑，不改任何业务/数据接口
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width: 720px) {
+  /* 内容区：全宽、缩小内边距 */
+  body, body.sb-collapsed { padding-left: 0 !important; }
+  .v2-wrap { padding: 12px !important; }
+  /* 展开侧栏按钮固定在左上，层级高于内容 */
+  .sb-toggle-open { left: 10px; top: 10px; z-index: 200; }
+  /* 侧栏展开时加半透明遮罩，点击空白处收起（遮罩由 JS 注入 .sb-mobile-mask） */
+  .sb-mobile-mask { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55);
+    z-index:90; }
+  body.sb-mobile-open .sb-mobile-mask { display:block; }
+  body.sb-mobile-open .sb { transform:translateX(0) !important; box-shadow:8px 0 30px rgba(0,0,0,.6) !important; }
+  /* KPI 卡片极窄屏单列 */
+  .pt-kpi { grid-template-columns:repeat(2,1fr) !important; gap:10px !important; }
+  .v2-kpi { grid-template-columns:repeat(2,1fr) !important; gap:10px !important; }
+  /* 表格横向滚动，不撑破页面 */
+  table { display:block; width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  /* KPI 数字在窄屏略缩小 */
+  .pt-k-vl { font-size:24px !important; }
+  .pt-score { font-size:40px !important; }
+  /* 通用卡片内边距收敛 */
+  .kp { padding:14px !important; }
+}
+@media (max-width: 420px) {
+  .pt-kpi, .v2-kpi { grid-template-columns:1fr !important; }
+  .pt-score-box { padding:6px 0 !important; }
+}

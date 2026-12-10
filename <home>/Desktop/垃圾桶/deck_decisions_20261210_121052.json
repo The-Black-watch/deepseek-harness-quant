@@ -1,0 +1,13 @@
+[
+ {
+  "date": "2026-12-10",
+  "code": "000823.SZ",
+  "action": "buy",
+  "ts": "2026-12-10 12:10:52",
+  "note": "Pitch 审批买入",
+  "target": null,
+  "stop": null,
+  "env_level": "谨慎买入",
+  "env_score": 43.3
+ }
+]

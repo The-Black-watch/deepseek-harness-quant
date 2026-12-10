@@ -166,12 +166,25 @@ def _resolve_route(path: str) -> Path:
             return matches[-1]
     # ★2026-08-11 审批链路修复：/api/pool 读最新含 pitch 的 opp_pool_*.json（原固定名 opportunity_pool.json 是 08-08 旧数据）
     if path == "/api/pool":
-        _best = _latest_opp_pool()
+        _best = _latest_pool_path()
         return _best if _best is not None else f
     if f.exists():
         return f
     return f
 
+
+def _sector_err(e) -> str:
+    """★2026-12-10 板块研究台降级：把底层 sqlite/文件缺失报错翻成可执行的中文提示"""
+    s = str(e)
+    if "finance_report" in s or "no such table" in s:
+        return "缺少财报数据（finance.db 无 finance_report 表）——先接 Tushare 拉财报或跑 data/build_unified_db.py"
+    if "daily_close.parquet" in s:
+        return "缺少 output/daily_close.parquet（收盘价宽表）——先跑 python data/build_daily_close_pivot.py"
+    if "hist_mv" in s:
+        return "缺少流通市值库 hist_mv.db——先跑 python data/build_hist_mv.py"
+    if "stock_basic" in s:
+        return "缺少 stock_basic.db（股票基础表）——先跑 data/build_stock_basic_sina.py"
+    return s[:200]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -326,7 +339,17 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/proxy/"):   # ★2026-08-16 反向代理 GET → :3080 HARNESS（前端同源访问，零跨源）
             import urllib.request as _ur
             import urllib.error as _ue
-            _tgt = "http://127.0.0.1:3080/" + path[len("/api/proxy/"):]
+            _rel = path[len("/api/proxy/"):]
+            # 控制页沿用 quantapi/niuapi 前缀。对话类路由映射到精简版的 /quant/*
+            # （chat2 走内存 agent.followup，Linux 可靠）；管理类路由(delete/clear 等)
+            # 保持 /quantapi/* 透传给 v16 插件。前端无需改动。
+            _plain = _rel.split("?", 1)[0]
+            _chat = ("sessions", "recent", "chat2", "chat", "agents", "unlock")
+            if _plain.startswith("niuapi/") and _plain[len("niuapi/"):].split("?")[0] in _chat:
+                _rel = "quant/niu/" + _rel[len("niuapi/"):]
+            elif _plain.startswith("quantapi/") and _plain[len("quantapi/"):].split("?")[0] in _chat:
+                _rel = "quant/" + _rel[len("quantapi/"):]
+            _tgt = "http://127.0.0.1:3080/" + _rel
             if "?" in self.path:
                 _tgt += "?" + self.path.split("?", 1)[1]
             try:
@@ -372,12 +395,26 @@ class Handler(BaseHTTPRequestHandler):
                 sys.path.insert(0, str(BASE))
                 from data.sector_research import (sector_timing, sector_strong_factors,
                                                   sector_pitch, sector_retail, sector_crowd)
-                timing = sector_timing(code)
-                factors = sector_strong_factors(code)
-                pitch = sector_pitch(code, strong_factors=factors)
-                retail = sector_retail(code)
-                crowd = sector_crowd(code)
-                return self._send_json({"ok": True, "code": code,
+
+                # ★2026-12-10 降级修复：五个子计算各自独立 try——
+                #   原实现任一数据源缺失（如 finance.db 空 → no such table: finance_report）
+                #   整页 500，连只依赖日线的「板块择时」也看不到。现改为分块降级 + 缺失原因回传
+                def _part(fn, *args, **kw):
+                    try:
+                        return fn(*args, **kw)
+                    except Exception as _e:
+                        return {"ok": False, "error": _sector_err(_e)}
+                timing = _part(sector_timing, code)
+                factors = _part(sector_strong_factors, code)
+                pitch = _part(sector_pitch, code, strong_factors=factors
+                              if isinstance(factors, dict) and factors.get("ok", True) else None)
+                retail = _part(sector_retail, code)
+                crowd = _part(sector_crowd, code)
+                degraded = [k for k, v in
+                            (("timing", timing), ("factors", factors), ("pitch", pitch),
+                             ("retail", retail), ("crowd", crowd))
+                            if isinstance(v, dict) and v.get("ok") is False]
+                return self._send_json({"ok": True, "code": code, "degraded": degraded,
                                         "timing": timing, "factors": factors,
                                         "pitch": pitch, "retail": retail, "crowd": crowd})
             except Exception as e:
@@ -401,9 +438,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"ok": False, "error": "需要 code 参数"}, 400)
                 sys.path.insert(0, str(BASE))
                 from data.sector_research import stock_factors
-                return self._send_json(stock_factors(code))
+                _r = stock_factors(code)
+                # ★2026-12-10：数据源缺失时把底层 sqlite 报错翻成人话（200 + ok:false，前端直接显示）
+                if isinstance(_r, dict) and _r.get("ok") is False and _r.get("error"):
+                    _r = dict(_r)
+                    _r["error"] = _sector_err(Exception(_r["error"]))
+                    _r["hint"] = "行情/财报/市值数据是否齐全见 /api/live/data_assets"
+                return self._send_json(_r)
             except Exception as e:
-                return self._send_json({"ok": False, "error": str(e)}, 500)
+                return self._send_json({"ok": False, "error": _sector_err(e), "hint":
+                                        "行情/财报/市值数据是否齐全见 /api/live/data_assets"}, 200)
         if path == "/api/live/backtest_archive":   # ★2026-08-14 回测档案（latest 当前 + history 历史）
             try:
                 sys.path.insert(0, str(BASE))
@@ -754,7 +798,14 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/proxy/"):   # ★2026-08-16 反向代理 POST → :3080（删除/批量/清空/发送全走这里）
             import urllib.request as _ur
             import urllib.error as _ue
-            _tgt = "http://127.0.0.1:3080/" + path[len("/api/proxy/"):]
+            _rel = path[len("/api/proxy/"):]
+            _plain = _rel.split("?", 1)[0]
+            _chat = ("sessions", "recent", "chat2", "chat", "agents", "unlock")
+            if _plain.startswith("niuapi/") and _plain[len("niuapi/"):].split("?")[0] in _chat:
+                _rel = "quant/niu/" + _rel[len("niuapi/"):]
+            elif _plain.startswith("quantapi/") and _plain[len("quantapi/"):].split("?")[0] in _chat:
+                _rel = "quant/" + _rel[len("quantapi/"):]
+            _tgt = "http://127.0.0.1:3080/" + _rel
             try:
                 _body = self._read_json()
                 _req = _ur.Request(_tgt, data=json.dumps(_body).encode("utf-8"),

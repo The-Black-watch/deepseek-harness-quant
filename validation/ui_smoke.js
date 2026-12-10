@@ -14,8 +14,16 @@ const elements = {};
 function el(id) {
   if (!elements[id]) {
     elements[id] = {
-      id, innerHTML: '', style: {}, children: [],
+      id, innerHTML: '', style: {}, children: [], dataset: {}, classList: {
+        _s: new Set(),
+        add(...c) { c.forEach((x) => this._s.add(x)); },
+        remove(...c) { c.forEach((x) => this._s.delete(x)); },
+        toggle(c) { this._s.has(c) ? this._s.delete(c) : this._s.add(c); return this._s.has(c); },
+        contains(c) { return this._s.has(c); },
+      },
       appendChild(c) { this.children.push(c); },
+      removeChild() {}, remove() {}, focus() {}, blur() {}, click() {},
+      insertAdjacentHTML() {},
       querySelectorAll() { return []; },
       querySelector() { return null; },
       addEventListener() {},
@@ -29,12 +37,32 @@ global.document = {
   getElementById: el,
   createElement(tag) { return el('tmp-' + Math.random()); },
   addEventListener() {},
+  // ★冒烟补桩：页面普遍用 querySelector/querySelectorAll（原桩缺失 → 误报 TypeError）
+  querySelector(sel) { return el('sel-' + sel); },
+  querySelectorAll() { return []; },
   body: el('body'),
   head: { appendChild() {} },
+  documentElement: el('html'),
 };
 global.window = global;
-global.location = { href: '' };
+// ★冒烟补桩：页面用 location.search / pathname 判断嵌入模式（原桩只有 href → 误报）
+global.location = { href: 'http://127.0.0.1:8787/', search: '', pathname: '/', hash: '' };
 global.performance = { now: () => 0 };
+global.navigator = { userAgent: 'ui-smoke' };
+global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+global.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+global.sessionStorage = {
+  _d: {},
+  getItem(k) { return k in this._d ? this._d[k] : null; },
+  setItem(k, v) { this._d[k] = String(v); },
+  removeItem(k) { delete this._d[k]; },
+};
+global.localStorage = {
+  _d: {},
+  getItem(k) { return k in this._d ? this._d[k] : null; },
+  setItem(k, v) { this._d[k] = String(v); },
+  removeItem(k) { delete this._d[k]; },
+};
 
 // --- LW stubs ---
 const apiCache = {};

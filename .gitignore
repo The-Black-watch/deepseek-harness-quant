@@ -1,4 +1,4 @@
-﻿# ---- 环境 ----
+# ---- 环境 ----
 .venv/
 venv/
 __pycache__/
@@ -27,9 +27,14 @@ data/trash/
 *.xlsx
 
 # ---- 运行产物 ----
-logs/
+logs/*
+!logs/deploy_report.md
 output/
-report/
+# ★修复：原来整目录 `report/` 忽略，把 report/*.py 源码（daily_signal、export_center 等）
+#   一起挡在版本库外 → 干净检出后 /api/signal、/api/export_data 永久缺模块。
+#   改成「只忽略运行产物，保留源码」。
+report/*
+!report/*.py
 deck/dashboard_*_20*.html
 deck/*.json
 
@@ -56,3 +61,8 @@ harness/home/profiles/node_modules/
 # ---- 内部维护文档（含本机路径，不进公开仓库） ----
 docs/上传GitHub.md
 docs/发布清单_v1.0.9.md
+
+# ---- 2026-12-10 版本监管：防误提交 ----
+*.bak
+*.log
+*.pid

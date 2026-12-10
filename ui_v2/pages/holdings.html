@@ -166,9 +166,9 @@
       function delta(v) { return v == null ? '<span class="d-flat">—</span>' : (v > 0 ? '<span class="d-up">' + Math.abs(v).toFixed(2) + '%</span>' : v < 0 ? '<span class="d-down">' + Math.abs(v).toFixed(2) + '%</span>' : '<span class="d-flat">0%</span>'); }
       var kpis = [
         { lb: '持仓数', vl: n + ' / ' + (pf.max_positions || 5), dt: '剩余 ' + Math.max(0, (pf.max_positions || 5) - n) + ' 名额', num: null },
-        { lb: '持仓市值', vl: tv != null ? (tv / 10000).toFixed(2) + ' 万' : '—', dt: tr != null ? '收益 ' + delta(tr) : '成本 ' + (pnl.total_cost != null && !isNaN(pnl.total_cost) ? pnl.total_cost.toFixed(0) : '—'), num: tv != null ? (tv / 10000).toFixed(2) + ' 万' : null },
-        { lb: '组合收益', vl: sretReal != null ? (sretReal >= 0 ? '+' : '') + sretReal.toFixed(2) + '%' : '—', dt: (sretNote ? sretNote + ' · ' : '') + (ex != null ? '超额 ' + delta(ex) : '样本积累中'), num: sretReal != null ? (sretReal >= 0 ? '+' : '') + sretReal.toFixed(2) + '%' : null },
-        { lb: '风控', vl: (riskList.length ? (riskList.length - nWatch) + '/' + riskList.length : '—'), dt: nWatch > 0 ? nWatch + ' 只 WATCH' : '全部 PASS', num: null }
+        { lb: '持仓市值', vl: tv != null ? (tv / 10000).toFixed(2) + ' 万' : '—', dt: tv == null ? '待 T+1 成交后计入' : (tr != null ? '收益 ' + delta(tr) : '成本 ' + (pnl.total_cost != null && !isNaN(pnl.total_cost) ? pnl.total_cost.toFixed(0) : '—')), num: tv != null ? (tv / 10000).toFixed(2) + ' 万' : null },
+        { lb: '组合收益', vl: sretReal != null ? (sretReal >= 0 ? '+' : '') + sretReal.toFixed(2) + '%' : '—', dt: sretReal == null ? '买入成交后开始跟踪' : ((sretNote ? sretNote + ' · ' : '') + (ex != null ? '超额 ' + delta(ex) : '样本积累中')), num: sretReal != null ? (sretReal >= 0 ? '+' : '') + sretReal.toFixed(2) + '%' : null },
+        { lb: '风控', vl: (riskList.length ? (riskList.length - nWatch) + '/' + riskList.length : '—'), dt: riskList.length ? (nWatch > 0 ? nWatch + ' 只 WATCH' : '全部 PASS') : '待成交后逐日体检', num: null }
       ];
       document.getElementById('kpi-box').innerHTML = kpis.map(function (k, i) {
         var vlHtml = k.num != null
@@ -207,13 +207,15 @@
           var src = p.source === 'deck' ? '程序' : '人工';
           var srcCls = p.source === 'deck' ? 'chip-deck' : 'chip-manual';
           var tps = p.take_profit || {};
-          var tpTxt = tps.target_pct != null ? '+' + (tps.target_pct * 100).toFixed(0) + '%' : '—';
-          var stopTxt = stopPlanTxt(p.stop_plan || p.stop);
-          var rl = p.risk_level || p.status || '—';
+          // ★2026-12-10 待成交兜底：T+1 指令（entry_price=null）不显示光秃秃的 "—"
+          var pending = p.entry_price == null;
+          var tpTxt = pending ? '买入后生成' : (tps.target_pct != null ? '+' + (tps.target_pct * 100).toFixed(0) + '%' : '—');
+          var stopTxt = pending ? '买入后按止损矩阵生成' : stopPlanTxt(p.stop_plan || p.stop);
+          var rl = pending ? '待成交' : (p.risk_level || p.status || '—');
           var rlCls = (rl === 'WATCH' || rl === 'watch') ? 'warn' : 'ok';
           // ★#408 收益焦点区：收益率大数字突出（红涨绿跌），现价/入池价并列
-          var retCls = p.ret != null ? (p.ret >= 0 ? '#eb5757' : '#27ae60') : '#a1a1aa';
-          var retTxt = p.ret != null ? (p.ret >= 0 ? '+' : '') + (p.ret * 100).toFixed(1) + '%' : '—';
+          var retCls = pending ? '#a1a1aa' : (p.ret != null ? (p.ret >= 0 ? '#eb5757' : '#27ae60') : '#a1a1aa');
+          var retTxt = pending ? '待买入' : (p.ret != null ? (p.ret >= 0 ? '+' : '') + (p.ret * 100).toFixed(1) + '%' : '—');
           // ★2026-08-14 实时价来源标注（盘中=新浪实时；盘后=日线收盘）
           var pxTag = p.price_src === 'realtime' ? '<span class="mini" style="color:var(--green);font-weight:600;font-size:11px">实时</span>'
                      : '<span class="mini" style="color:var(--muted);font-size:11px">收盘</span>';
@@ -259,8 +261,8 @@
             '<div style="display:flex;align-items:flex-end;justify-content:space-between;margin:12px 0 4px;padding:10px 12px;background:#16161a;border-radius:8px">' +
               '<div><div style="font-size:12px;color:#a1a1aa;margin-bottom:2px">当前收益</div>' +
                 '<div style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:' + retCls + ';line-height:1">' + retTxt + '</div></div>' +
-              '<div style="text-align:right"><div style="font-size:12px;color:#a1a1aa;margin-bottom:2px">现价 / 入池 ' + pxTag + '</div>' +
-                '<div style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#d4d4d8">' + (p.last_price != null ? p.last_price : '—') + ' <span style="color:#a1a1aa;font-weight:400">/</span> ' + (p.entry_price != null ? p.entry_price : '—') + '</div></div>' +
+              '<div style="text-align:right"><div style="font-size:12px;color:#a1a1aa;margin-bottom:2px">' + (pending ? 'T+1 开盘执行' : '现价 / 入池 ' + pxTag) + '</div>' +
+                '<div style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#d4d4d8">' + (pending ? '<span style="color:#f2c94c;font-weight:500">已审批 · 待成交</span>' : ((p.last_price != null ? p.last_price : '—') + ' <span style="color:#a1a1aa;font-weight:400">/</span> ' + (p.entry_price != null ? p.entry_price : '—'))) + '</div></div>' +
             '</div>' +
             sigHtml +
             '<div class="pos-kv"><span>入池日</span><b>' + R._f(p.entry_date) + '</b></div>' +

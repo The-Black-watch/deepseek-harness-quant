@@ -29,7 +29,9 @@ import sqlite3
 
 from data.cache import DailyCache
 
-CACHE = r"data\cache"
+# ★修复：Windows 硬编码反斜杠路径 → 统一走 data.cache 解析
+from data.cache import CACHE_DIR as _CACHE_DIR
+CACHE = str(_CACHE_DIR)
 
 
 def _q(sql, db, params=()):

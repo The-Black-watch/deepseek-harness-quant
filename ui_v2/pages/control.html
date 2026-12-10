@@ -122,6 +122,40 @@
   .hz-conn-badge.ok .st-dot { background:#4ade80; box-shadow:0 0 6px rgba(74,222,128,.7); }
   .hz-conn-badge.retry .st-dot { background:#f2c94c; box-shadow:0 0 6px rgba(242,201,76,.7); animation:pulse-dot 1.2s infinite; }
   .hz-conn-badge.down .st-dot { background:#ef4444; box-shadow:0 0 6px rgba(239,68,68,.7); }
+
+  /* ════════════════════════════════════════════════════════════
+     ★2026-12-10 手机端适配：控制页对话区改造
+     问题：原 .hz-sess-panel 固定 232px，在 390px 屏上把对话列挤到 ~100px，
+           用户消息气泡文字竖排成"紫条"；GUI 按钮 right=425 撑破视口。
+     方案：窄屏改为上下布局——会话面板变成顶部横向会话条，对话列占满宽度。
+     ════════════════════════════════════════════════════════════ */
+  @media (max-width: 720px) {
+    /* 标题行允许换行，GUI 按钮不再撑破视口 */
+    .hz-chat-head { flex-wrap:wrap !important; }
+    .hz-chat-head h2 { flex:1 1 100% !important; font-size:15px; }
+    .hz-chat-head h2 .tag { display:none; }
+    .hz-open-gui { padding:6px 10px !important; font-size:12px !important; }
+
+    /* 对话区由左右改上下 */
+    .hz-chat-native { flex-direction:column !important; height:auto !important; }
+    /* 会话面板：整行宽、限高，内部会话列表横向滚动 */
+    .hz-sess-panel { width:100% !important; height:auto !important; max-height:150px;
+      border-right:none !important; border-bottom:1px solid #2a2a30; }
+    .hz-sess-list { display:flex !important; flex-direction:row !important;
+      overflow-x:auto !important; overflow-y:hidden; gap:6px; padding:6px;
+      -webkit-overflow-scrolling:touch; }
+    .hz-sess-item { flex:0 0 150px; margin-bottom:0; }
+    .hz-sess-filter { width:calc(100% - 20px); }
+    /* 对话列占满宽度，固定高度让消息区内部滚动（不被长消息撑满整页） */
+    .hz-chat-col { width:100% !important; height:56vh !important; min-height:340px; }
+    .hz-chat-col .hz-msgs { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    /* 消息气泡：手机端放宽但不贴边，避免窄条竖排 */
+    .hz-msg { max-width:84% !important; }
+    /* 状态两列改单列 */
+    .hz-two-col { grid-template-columns:1fr !important; }
+    /* 底部会话栏换行 */
+    .hz-session-bar { gap:6px !important; }
+  }
 </style>
 </head>
 <body style="background:var(--bg);margin:0">
@@ -132,11 +166,11 @@
 
   <!-- ★2026-08-16 对话区：自绘聊天（健壮连接：超时 + 指数退避重试 + 自动重连） -->
   <div class="v2-card anim-fade-in-up" style="margin-top:12px;padding:14px 16px">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+    <div class="hz-chat-head" style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
       <h2 style="margin:0;flex:1"> DeepSeek HARNESS · 对话 <span class="tag">原生直连 · 发「1」触发自主推进</span></h2>
       <span class="hz-conn-badge" id="hz-conn-badge"><span class="st-dot"></span><span id="hz-conn-txt">连接中…</span></span>
       <button id="hz-import-btn" class="hz-import-btn" title="导入 Skill / Agent 预设">+</button>
-      <a class="hz-open-gui" href="http://127.0.0.1:3080" target="_blank" rel="noopener">打开完整 GUI ↗</a>
+      <a class="hz-open-gui" href="/harness/" target="_blank" rel="noopener">打开完整 GUI ↗</a>
     </div>
     <div class="hz-chat-native">
       <div class="hz-sess-panel">
@@ -164,12 +198,12 @@
       <span id="hz-snap" class="hz-snap">Pitch 快照: 未加载</span>
       <span style="flex:1"></span>
       <button id="hz-snap-btn" class="v2-btn" style="padding:3px 10px;font-size:12px">同步 Pitch</button>
-      <a class="mini" href="http://127.0.0.1:3080" target="_blank" rel="noopener" style="color:var(--navy2)">完整 GUI 另开 ↗</a>
+      <a class="mini" href="/harness/" target="_blank" rel="noopener" style="color:var(--navy2)">完整 GUI 另开 ↗</a>
     </div>
   </div>
 
   <!-- 状态与最近推进（两列） -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-top:14px">
+  <div class="hz-two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-top:14px">
     <div class="v2-card anim-fade-in-up d1" style="margin-top:0">
       <h2> 连接状态 <span class="tag" id="hz-tag">…</span></h2>
       <div class="mini" id="hz-conn" style="line-height:2"> 加载中…</div>
@@ -190,7 +224,7 @@
   <div class="v2-card anim-fade-in-up d1" style="margin-top:14px">
     <h2> 快速操作与架构</h2>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
-      <a class="hz-open-gui" href="http://127.0.0.1:3080" target="_blank" rel="noopener">打开完整 GUI ↗</a>
+      <a class="hz-open-gui" href="/harness/" target="_blank" rel="noopener">打开完整 GUI ↗</a>
       <a class="v2-btn" href="/" style="text-decoration:none">返回量化门户</a>
       <button id="hz-refresh" class="v2-btn">刷新状态</button>
     </div>
@@ -339,7 +373,7 @@
     }).catch(function (e) {
       document.getElementById('hz-msgs').innerHTML =
         '<div class="hz-msg sys">🔌 HARNESS 暂不可达（' + esc((e && e.message) || e) + '）—— 自动重连中…（完整 GUI：' +
-        '<a href="http://127.0.0.1:3080" target="_blank" style="color:var(--navy2)">打开 ↗</a>）</div>';
+        '<a href="/harness/" target="_blank" style="color:var(--navy2)">打开 ↗</a>）</div>';
     });
   }
   /* 会话分类菜单：主系统（根会话）+ 主观·牛散 */
@@ -347,7 +381,7 @@
   var sessKw = '';
   var selectedSess = {};   // ★2026-08-16 批量删除选中集合 {sid: true}
   function relatedRoots() {
-    return rootsCache.filter(function (s) {
+    var rel = rootsCache.filter(function (s) {
       if (KEEP_EXCLUDE_TITLES.indexOf(s.title) >= 0) return false;
       if (!s.preview && !s.role) return false;
       if (sessKw) {
@@ -356,6 +390,12 @@
       }
       return true;
     });
+    /* ★2026-12-10 兜底：全部被过滤时（如新装系统唯一根会话 preview/role 均空）
+       不能把唯一会话滤光——否则主系统"暂无"、无会话被选中，消息区永远卡"连接 HARNESS 中…" */
+    if (!rel.length && rootsCache.length) {
+      rel = rootsCache.filter(function (s) { return KEEP_EXCLUDE_TITLES.indexOf(s.title) < 0; });
+    }
+    return rel;
   }
   function renderSessList() {
     var list = document.getElementById('hz-sess-list');
@@ -581,7 +621,8 @@
       if (!curTarget) {
         var rel = relatedRoots();
         // ★2026-08-16 默认选中「主系统」会话（其他都不是默认）
-        var main = rel.filter(function (s) { return (s.title || '').indexOf('主系统') >= 0; })[0] || rel[0];
+        // ★2026-12-10 兜底：rel 空时回退 rootsCache[0]，确保 curTarget 永远有值
+        var main = rel.filter(function (s) { return (s.title || '').indexOf('主系统') >= 0; })[0] || rel[0] || rootsCache[0];
         if (main) {
           curTarget = { kind: 'root', id: main.id, title: main.title };
         }

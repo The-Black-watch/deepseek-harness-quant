@@ -34,8 +34,12 @@ LOCK_FILE = Path(__file__).resolve().parent / "logs" / "bulk_load.lock"
 
 
 def _pid_alive(pid: int) -> bool:
-    """检查 PID 对应的进程是否存活（Windows tasklist 查询）"""
+    """检查 PID 对应的进程是否存活（Windows tasklist / POSIX os.kill）"""
     try:
+        import os as _os
+        if _os.name != "nt":            # ★修复：原实现只有 Windows tasklist，
+            _os.kill(pid, 0)            #   Linux/macOS 下恒返回 False → 单实例锁失效
+            return True
         import subprocess
         r = subprocess.run(
             ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV"],
@@ -59,6 +63,9 @@ def acquire_single_instance_lock() -> bool:
             pid_str = LOCK_FILE.read_text(encoding="utf-8").strip()
             if pid_str.isdigit() and _pid_alive(int(pid_str)):
                 return False
+        # ★修复：data/logs 不存在时 write_text 抛异常 → 被 except 吞成"放行"，
+        #   单实例锁静默失效（干净检出首跑必现）→ 先建目录
+        LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
         LOCK_FILE.write_text(str(__import__("os").getpid()), encoding="utf-8")
         return True
     except Exception:

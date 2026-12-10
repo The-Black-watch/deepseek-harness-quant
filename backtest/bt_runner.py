@@ -26,7 +26,10 @@ sys.path.insert(0, str(BASE))
 
 from data.cache import DailyCache
 
-CACHE = r"data\cache"
+# ★修复：原为 Windows 硬编码 r"data\cache"（Linux/macOS 下指向不存在的目录）
+#   → 统一走 data.cache 的唯一解析（LWQUANT_CACHE_DIR > params.yaml > 默认）
+from data.cache import CACHE_DIR as _CACHE_DIR
+CACHE = str(_CACHE_DIR)
 # 缓存（动态回测重复跑用）
 _PANEL = {"key": None, "closes": None}
 _FIN = None
@@ -113,6 +116,13 @@ def _compose_score(closes, factor_list):
 
 
 def _q(sql, db, params=()):
+    # ★修复：缺库时 sqlite 只报 "unable to open database file"（看不出缺哪个文件）
+    #   → 前置成带文件名 + 补数据指引的中文错误，CLI / 前端可直接照做
+    import os as _os
+    if not _os.path.exists(str(db)):
+        raise FileNotFoundError(
+            f"缺少数据文件 {db} —— 回测需要 bars.db（行情）+ hist_mv.db（流通市值）。"
+            "先跑 data/build_hist_mv.py / data/build_unified_db.py，或使用演示数据模式")
     con = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True)
     try:
         return con.execute(sql, params).fetchall()

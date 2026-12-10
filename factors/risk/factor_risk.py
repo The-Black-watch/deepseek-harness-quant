@@ -105,16 +105,27 @@ def load_health() -> list:
         return []
     # ★2026-08-13 #250：外包 --only 增量重跑会覆盖当日 health_YYYY-MM-DD.csv（只剩少量因子行）
     #   → 取「因子数最多」的全量 CSV（按文件名取最后一个会读到 5 行残缺版 → 强因子判定全失）
-    best, best_n = [], -1
+    # ★2026-12-10 #520：行数平局时取文件名最新（曾因平局取到修复保护前的脏版，
+    #   事件因子 icir120=9.9e8 爆炸值泄漏进综合排名页）；并清洗 |icir|>50 的无效值
+    best, best_n, best_p = [], -1, ""
     for p in files:
         try:
             with open(p, encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
-            if len(rows) > best_n:
-                best, best_n = rows, len(rows)
+            if len(rows) >= best_n:  # 平局取最新（文件名升序遍历，≥ 即后者胜）
+                best, best_n, best_p = rows, len(rows), p
         except Exception:
             continue
-    return best
+    out = []
+    for r in best:
+        try:
+            v = r.get("icir120")
+            if v not in (None, "", "None") and abs(float(v)) > 50:
+                r["icir120"] = ""  # ICIR 爆炸（IC 序列退化）→ 置空，不进排名
+        except Exception:
+            pass
+        out.append(r)
+    return out
 
 
 def _num(r, k, default=None):

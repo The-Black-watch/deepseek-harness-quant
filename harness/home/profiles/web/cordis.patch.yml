@@ -2,5 +2,9 @@
 # 通过 insert 追加量化桥接插件（loader patch 语义：insert 到根 entry list）
 # 相对路径以本文件所在目录（DSH_HOME/profiles/web/）为基准
 - insert:
+    # 精简版：/quant/* —— 会话/聊天/牛散，chat2 走内存 agent.followup（Linux 可靠）
     - id: dsq-quant-bridge
       name: ./plugins/dsq-quant-bridge.js
+    # v16 固化版：/quantapi/* —— 删除/批量/清空/恢复等面板管理路由
+    - id: dsq-quant-bridge-admin
+      name: ../../../plugins/dsq-quant-bridge/index.js

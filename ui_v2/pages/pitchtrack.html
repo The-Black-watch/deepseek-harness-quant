@@ -61,11 +61,14 @@
 </div>
 
 <script src="/v2/core/api.js"></script>
+<script src="/v2/core/render.js"></script>
 <script src="/v2/components/sidebar.js"></script>
 <script src="/v2/components/icons.js"></script>
 <script>
 (function () {
   /* ★2026-08-16 修复：侧栏渲染调用缺失导致点进远期页菜单消失——与全站统一 */
+  var R = LW.render;   /* ★2026-12-10 修复：远期池明细用 R.color/_f/loadEnums 但未声明——ReferenceError 卡"加载中" */
+  try { R.loadEnums(); } catch (e) {}
   LW.sidebar.render('sidebar', { active: 'pitchtrack' });
   function esc(s) {
     return String(s == null ? '' : s)

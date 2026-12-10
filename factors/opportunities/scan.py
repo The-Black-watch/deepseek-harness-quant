@@ -46,10 +46,10 @@ from factors.opportunities.score import (opportunity_score, gains_score, prob_sc
                                          EXPRESS_MIN_FAMILY, CONSENSUS_MIN_FAMILY,
                                          EXPRESS_PER_LINE, CONSENSUS_PER_LINE)
 
-BARS_DB = r"data\cache\bars.db"
-FIN_DB = r"data\cache\finance.db"
-QD_DB = r"data\cache\finance_quality.db"
-BASIC_DB = r"data\cache\stock_basic.db"
+BARS_DB = r"data/cache/bars.db"
+FIN_DB = r"data/cache/finance.db"
+QD_DB = r"data/cache/finance_quality.db"
+BASIC_DB = r"data/cache/stock_basic.db"
 OUT = BASE / "logs" / f"opp_pool_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"   # 每次运行唯一文件名（安全层限制同名文件只能写一次）
 # 兼容读取：pitch_v2.py 用 get_latest_pool() 取最新
 
@@ -156,7 +156,7 @@ def load_panel(end: str = None, days: int = 300):
     dbs = [BARS_DB] + [str(p) for p in inc_files]
     for db in dbs:
         try:
-            uri = f"{_P(db).as_uri()}?mode=ro&immutable=1"   # immutable 免等锁（0.01s vs 20s）
+            uri = f"{_P(db).resolve().as_uri()}?mode=ro&immutable=1"   # immutable 免等锁（0.01s vs 20s）
             con = sqlite3.connect(uri, uri=True, timeout=3)
             r2 = con.execute(
                 "SELECT code, date, close, volume FROM daily_bar WHERE adjust='qfq' "
@@ -183,14 +183,31 @@ def load_fundamentals(end: str = None) -> pd.DataFrame:
     ★取"最近且覆盖≥4000 只"的期（MAX(period) 可能只有 129 只——最新财报未披露完；
       ORDER BY COUNT(*) DESC 会取到 2022 年报 5399 只（太老）→ 按 period 倒序 + 覆盖阈值，2026-08-09 修复）
     """
-    con = sqlite3.connect(FIN_DB)
-    period = con.execute(
-        "SELECT period FROM finance_report WHERE period < '2026-07-01' "
-        "GROUP BY period HAVING COUNT(*) >= 4000 ORDER BY period DESC LIMIT 1").fetchone()[0]
-    rows = con.execute(
-        "SELECT code, period, net_profit, sq_net_yoy, sq_rev_yoy, roe FROM finance_report WHERE period=?",
-        (period,)).fetchall()
-    con.close()
+    # ★2026-12-10 Linux/免费数据源适配：财报库缺失时优雅降级（基本面因子自动跳过，量价因子照常）
+    import os as _os
+    if not _os.path.exists(FIN_DB):
+        return pd.DataFrame(columns=["code", "period", "net_profit", "sq_net_yoy", "sq_rev_yoy", "roe",
+                                     "code6", "gross_margin"]).set_index("code6")
+    try:
+        con = sqlite3.connect(f"file:{FIN_DB}?mode=ro", uri=True, timeout=3)
+        period = con.execute(
+            "SELECT period FROM finance_report WHERE period < '2026-07-01' "
+            "GROUP BY period HAVING COUNT(*) >= 4000 ORDER BY period DESC LIMIT 1").fetchone()
+        if not period:
+            con.close()
+            raise ValueError("no finance period")
+        period = period[0]
+        rows = con.execute(
+            "SELECT code, period, net_profit, sq_net_yoy, sq_rev_yoy, roe FROM finance_report WHERE period=?",
+            (period,)).fetchall()
+        con.close()
+    except Exception:
+        try:
+            con.close()
+        except Exception:
+            pass
+        return pd.DataFrame(columns=["code", "period", "net_profit", "sq_net_yoy", "sq_rev_yoy", "roe",
+                                     "code6", "gross_margin"]).set_index("code6")
     df = pd.DataFrame(rows, columns=["code", "period", "net_profit", "sq_net_yoy", "sq_rev_yoy", "roe"])
     df["code6"] = df["code"].astype(str).str[:6]
     # 毛利率从质量库补充
@@ -203,20 +220,31 @@ def load_fundamentals(end: str = None) -> pd.DataFrame:
 
 
 def load_quality() -> pd.DataFrame:
-    con = sqlite3.connect(QD_DB)
-    # ★取覆盖最全的最近期（≥1000 只；MAX(period) 可能只有 47 只）
-    period = con.execute(
-        "SELECT period FROM quality WHERE period < '2026-07-01' "
-        "GROUP BY period HAVING COUNT(*) >= 1000 ORDER BY period DESC LIMIT 1").fetchone()
-    if not period:
-        con.close()
+    # ★2026-12-10 财报质量库缺失时优雅降级
+    import os as _os
+    if not _os.path.exists(QD_DB):
         return None
-    period = period[0]
-    df = pd.read_sql(
-        "SELECT code, period, roe_avg, gp_margin, np_margin, current_ratio, "
-        "liability_to_asset, cfo_to_np, cfo_to_or FROM quality WHERE period=?",
-        con, params=(period,))
-    con.close()
+    try:
+        con = sqlite3.connect(f"file:{QD_DB}?mode=ro", uri=True, timeout=3)
+        # ★取覆盖最全的最近期（≥1000 只；MAX(period) 可能只有 47 只）
+        period = con.execute(
+            "SELECT period FROM quality WHERE period < '2026-07-01' "
+            "GROUP BY period HAVING COUNT(*) >= 1000 ORDER BY period DESC LIMIT 1").fetchone()
+        if not period:
+            con.close()
+            return None
+        period = period[0]
+        df = pd.read_sql(
+            "SELECT code, period, roe_avg, gp_margin, np_margin, current_ratio, "
+            "liability_to_asset, cfo_to_np, cfo_to_or FROM quality WHERE period=?",
+            con, params=(period,))
+        con.close()
+    except Exception:
+        try:
+            con.close()
+        except Exception:
+            pass
+        return None
     df["code6"] = df["code"].str[:6]
     return df
 
@@ -560,7 +588,7 @@ def load_event_flags(codes: set, end: str = None) -> dict:
     out = {}
     try:
         from pathlib import Path as _P
-        uri = f"{_P(BARS_DB).as_uri()}?mode=ro&immutable=1"
+        uri = f"{_P(BARS_DB).resolve().as_uri()}?mode=ro&immutable=1"
         con = sqlite3.connect(uri, uri=True, timeout=3)
         # 先取 bars 最近交易日（★双库合并：主库 + 增量库最大值）
         mx = con.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
@@ -1365,7 +1393,7 @@ def _amount_20d_yi(codes: set) -> dict:
         _by_code = {c: {} for c in codes}
         for _db in _dbs:
             try:
-                _uri = _P(_db).as_uri() + "?mode=ro&immutable=1"
+                _uri = _P(_db).resolve().as_uri() + "?mode=ro&immutable=1"
                 _c = _sq.connect(_uri, uri=True, timeout=4)
                 _ph = ",".join("?" * len(codes))
                 for _r in _c.execute(

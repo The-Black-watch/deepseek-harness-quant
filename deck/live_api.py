@@ -60,7 +60,7 @@ def _bars_version() -> float:
     """数据源版本 = bars.db + 增量库的最新 mtime（★0.01s；MAX(date) 全表扫 900 万行要 1s+）"""
     try:
         import glob as _g
-        fs = [r"data\cache\bars.db"] + _g.glob(r"data\cache\bars_incr_*.db")
+        fs = [r"data/cache/bars.db"] + _g.glob(r"data/cache/bars_incr_*.db")
         mt = [os.path.getmtime(f) for f in fs if os.path.exists(f)]
         return max(mt) if mt else 0.0
     except Exception:
@@ -103,7 +103,7 @@ def live_forward(force: bool = False) -> dict:
             for _p in (["data/cache/bars.db"] +
                        [str(p) for p in sorted(_P3("data/cache").glob("bars_incr_*.db"))[-3:]]):
                 try:
-                    con = _sq2.connect(_P3(_p).as_uri() + "?mode=ro&immutable=1",
+                    con = _sq2.connect(_P3(_p).resolve().as_uri() + "?mode=ro&immutable=1",
                                        uri=True, timeout=3)
                     _m = con.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
                     con.close()
@@ -986,7 +986,7 @@ def live_funnel() -> dict:
         import glob as _gf
         _mf = sorted(_gf.glob(str(BASE / "logs" / "factor_manifest*.json")), key=_os.path.getmtime)
         if not _mf:
-            _mf = sorted(_gf.glob(r"data\factorpool\output\factor_manifest_*.json"),
+            _mf = sorted(_gf.glob(r"data/factorpool/output\factor_manifest_*.json"),
                          key=_os.path.getmtime)
         if _mf:
             _md = json.load(open(_mf[-1], encoding="utf-8"))
@@ -1024,7 +1024,7 @@ def live_turnlow_top(top_n: int = 20) -> dict:
     import glob as _g
     import os as _os
     import sqlite3 as _sq
-    fs = sorted(_g.glob(r"data\factorpool\output\daily_scores\daily_*.csv"),
+    fs = sorted(_g.glob("data/factorpool/output/daily_scores/daily_*.csv"),
                 key=os.path.getmtime)
     if not fs:
         return {"ok": False, "error": "无 daily_scores 文件"}
@@ -1080,7 +1080,7 @@ def portfolio_perf() -> dict:
             inc = sorted(_g.glob("data/cache/bars_incr_*.db"))[-3:]
             return dbs + inc
         def _ro(p):
-            return f"{_P(p).as_uri()}?mode=ro&immutable=1"
+            return f"{_P(p).resolve().as_uri()}?mode=ro&immutable=1"
         def _fetch(code, ed, adjust="qfq"):
             out = {}
             for db in _dbs():
@@ -1398,7 +1398,7 @@ def live_calendar() -> dict:
             str(p) for p in sorted(_P2("data/cache").glob("bars_incr_*.db"))[-3:]]
         for _p in _db_paths:
             try:
-                con = sqlite3.connect(_P2(_p).as_uri() + "?mode=ro&immutable=1",
+                con = sqlite3.connect(_P2(_p).resolve().as_uri() + "?mode=ro&immutable=1",
                                       uri=True, timeout=3)
                 _dayset.update(r[0] for r in con.execute(
                     "SELECT DISTINCT date FROM daily_bar").fetchall())
@@ -2401,7 +2401,10 @@ def live_factor_ui_pack() -> dict:
                               "date": _mj.get("date", "")}
             if _mj.get("date"):
                 fr["updated"] = _mj["date"]
-        _hf = sorted(_SD.glob("health/health_*.csv"), key=lambda p: p.stat().st_mtime)
+        # ★2026-12-10 #521：health 取「行数最多」优先（平局再取 mtime 新）——
+        #   防 6 行旧口径 / 中断残版覆盖 276 全量版导致页面净化分类塌缩
+        _hf = sorted(_SD.glob("health/health_*.csv"),
+                     key=lambda p: (sum(1 for _ in p.open(encoding="utf-8", errors="replace")), p.stat().st_mtime))
         if _hf:
             _rows = list(_csv.DictReader(_hf[-1].read_text(encoding="utf-8").splitlines()))
             _hd = _hf[-1].stem.split("_")[-1] if "_" in _hf[-1].stem else ""
@@ -2780,8 +2783,9 @@ def live_factor_dash() -> dict:
             for f in _mj.get("factors", []):
                 c = f.get("category", "其他")
                 out["categories"][c] = out["categories"].get(c, 0) + 1
-        # 2) health 体检（mtime 取最新）
-        _hf = sorted(glob.glob(_SD + "/health/health_*.csv"), key=os.path.getmtime)
+        # 2) health 体检（★#521 行数最多优先，平局取 mtime 新——防旧口径/残版覆盖）
+        _hf = sorted(glob.glob(_SD + "/health/health_*.csv"),
+                     key=lambda p: (sum(1 for _ in open(p, encoding="utf-8", errors="replace")), os.path.getmtime(p)))
         if _hf:
             import csv as _csv
             _rows = list(_csv.DictReader(open(_hf[-1], encoding="utf-8")))

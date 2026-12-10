@@ -264,11 +264,20 @@ def main():
     n_inv = build_inventory(con)
     n_line = build_lineage(con)
     # 迁移 factor 数据（factor_pitch_perf.db → unified.db）
+    # ★2026-12-10 修复：无论旧库是否存在，都先建空表，避免后续 SELECT 报 "no such table"
+    _FP_COLS = {
+        "factor_pitch": ("factor TEXT, code TEXT, entry_date TEXT, pool_type TEXT, t1 REAL, t5 REAL"),
+        "factor_agg": ("factor TEXT, n_pitch INTEGER, n_done_t5 INTEGER, t1_avg REAL, "
+                       "t5_avg REAL, t5_win REAL, excess_avg REAL"),
+    }
+    for tbl, ddl in _FP_COLS.items():
+        con.execute(f"CREATE TABLE IF NOT EXISTS {tbl} ({ddl})")
     if OLD_FP.exists():
         old = sqlite3.connect(f"file:{OLD_FP}?mode=ro&immutable=1", uri=True)
         for tbl in ("factor_pitch", "factor_agg"):
             cols = [r[1] for r in old.execute(f"PRAGMA table_info({tbl})").fetchall()]
-            con.execute(f"CREATE TABLE IF NOT EXISTS {tbl} ({', '.join(cols)})")
+            if not cols:
+                continue
             con.execute(f"DELETE FROM {tbl}")
             for row in old.execute(f"SELECT * FROM {tbl}"):
                 con.execute(f"INSERT INTO {tbl} VALUES ({','.join('?'*len(cols))})", row)
