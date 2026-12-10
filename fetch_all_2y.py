@@ -164,9 +164,14 @@ def main():
     except Exception:
         proxy = {}
     MAIN = ("000", "001", "002", "600", "601", "603", "605")
-    todo.sort(key=lambda it: (0 if it[0][:3] in MAIN else 1,
-                              proxy.get(it[0], float("inf"))))
-    log(f"  排序: 主板 {sum(1 for t in todo if t[0][:3] in MAIN)} 只优先, 创业板/科创板靠后; 组内按成交额升序(小盘优先)")
+
+    def num6(code):
+        # 兼容两种格式：库内 '000711.SZ'（后缀式） / akshare 'SH.600059'（前缀式）
+        return code.split(".")[1] if code[:2] in ("SH", "SZ", "BJ") and "." in code[2:] else code.split(".")[0]
+
+    todo.sort(key=lambda it: (0 if num6(it[0])[:3] in MAIN else 1,
+                              proxy.get(num6(it[0]) + "." + ("SZ" if num6(it[0]).startswith(("0", "3")) else "SH"), float("inf"))))
+    log(f"  排序: 主板 {sum(1 for t in todo if num6(t[0])[:3] in MAIN)} 只优先, 创业板/科创板靠后; 组内按成交额升序(小盘优先)")
     log(f"[2/3] 待下载 {len(todo)} 只, 已完成跳过 {skipped} 只")
 
     cache = get_cache()
