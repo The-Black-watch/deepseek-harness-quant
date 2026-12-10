@@ -16,7 +16,7 @@
     if (!t) {
       t = document.createElement('div');
       t.id = 'lw-toast';
-      t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#111114;color:#ffffff;padding:10px 22px;border-radius:8px;font-size:13px;z-index:999;box-shadow:0 6px 20px rgba(0,0,0,.35);font-family:inherit';
+      t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#f4f5f9;color:#ffffff;padding:10px 22px;border-radius:8px;font-size:13px;z-index:999;box-shadow:0 6px 20px rgba(0,0,0,.35);font-family:inherit';
       document.body.appendChild(t);
     }
     t.textContent = msg;

@@ -32,7 +32,7 @@
       if (k === 'valuation') return v.mode || '';
       return '';
     }
-    var gradeCls = r.grade === 'A' ? '#27ae60' : r.grade === 'B' ? '#5e6ad2' : r.grade === 'C' ? '#f2c94c' : '#eb5757';
+    var gradeCls = r.grade === 'A' ? '#27ae60' : r.grade === 'B' ? '#5e6ad2' : r.grade === 'C' ? '#b45309' : '#eb5757';
     // 池状态徽章
     var poolBadges = [
       ps.in_opp_pool ? '<span class="pv-badge pv-ot-value">机会池</span>' : '',
@@ -52,11 +52,11 @@
     ov.id = 'lw-search-ov';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto';
     ov.innerHTML =
-      '<div style="background:#131316;border-radius:14px;max-width:720px;width:100%;padding:22px 24px;box-shadow:0 20px 60px -12px rgba(0,0,0,.4)">' +
+      '<div style="background:#f1f2f7;border-radius:14px;max-width:720px;width:100%;padding:22px 24px;box-shadow:0 20px 60px -12px rgba(0,0,0,.4)">' +
         '<div style="display:flex;align-items:baseline;gap:10px">' +
-          '<b style="font-size:18px;color:#f4f4f5">' + esc(d.code) + ' ' + esc(d.name) + '</b>' +
-          '<span style="font-size:12px;color:#a1a1aa">' + esc(d.industry || '') + ' · ' + esc(d.date || '') + '</span>' +
-          '<button onclick="document.getElementById(\'lw-search-ov\').remove()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#a1a1aa">×</button></div>' +
+          '<b style="font-size:18px;color:#161a22">' + esc(d.code) + ' ' + esc(d.name) + '</b>' +
+          '<span style="font-size:12px;color:#6b7280">' + esc(d.industry || '') + ' · ' + esc(d.date || '') + '</span>' +
+          '<button onclick="document.getElementById(\'lw-search-ov\').remove()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#6b7280">×</button></div>' +
         '<div style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
           '<span class="pv-badge" style="font-weight:700;color:#ffffff;background:' + gradeCls + '">评级 ' + esc(r.grade) + ' · ' + f(r.label) + ' ' + f(r.score) + ' 分</span>' +
           poolBadges + '</div>' +
@@ -110,7 +110,7 @@
       el.innerHTML =
         '<div style="display:flex;gap:6px;align-items:center">' +
         '<input id="srch-in" placeholder="' + esc(placeholder || '代码/名称搜索 · 如 000567 或 海德') + '" ' +
-        'style="flex:1;padding:6px 10px;border:1px solid #2a2a30;border-radius:8px;font-size:13px;outline:none;color:#f4f4f5;background:#131316">' +
+        'style="flex:1;padding:6px 10px;border:1px solid #e4e6ef;border-radius:8px;font-size:13px;outline:none;color:#161a22;background:#f1f2f7">' +
         '<button id="srch-btn" class="v2-btn" style="padding:6px 12px">搜索</button></div>';
       var inp = document.getElementById('srch-in');
       var btn = document.getElementById('srch-btn');

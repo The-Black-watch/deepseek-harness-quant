@@ -9,22 +9,22 @@
 <link rel="stylesheet" href="/v2/assets/app.css">
 <style>
   .bt-ctl { display:flex; flex-wrap:wrap; gap:12px; margin:12px 0; align-items:end; }
-  .bt-ctl label { font-size:12px; color:#a1a1aa; }
-  .bt-ctl select, .bt-ctl input { margin-left:4px; padding:6px 8px; border:1px solid #2a2a30; border-radius:8px; font-size:12px; outline:none; }
+  .bt-ctl label { font-size:12px; color:#6b7280; }
+  .bt-ctl select, .bt-ctl input { margin-left:4px; padding:6px 8px; border:1px solid #e4e6ef; border-radius:8px; font-size:12px; outline:none; }
   .bt-ctl select:focus, .bt-ctl input:focus { border-color:var(--navy2); }
   .bt-kpi { display:flex; flex-wrap:wrap; gap:16px; margin:12px 0; }
   .bt-kpi .k { min-width:104px; }
-  .bt-kpi .lb { font-size:11px; color:#a1a1aa; }
+  .bt-kpi .lb { font-size:11px; color:#6b7280; }
   .bt-kpi .vl { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
   .bt-stat { width:100%; border-collapse:collapse; font-size:12px; }
-  .bt-stat td { padding:7px 10px; border-bottom:1px solid rgba(255,255,255,.08); }
-  .bt-stat td:first-child { color:#a1a1aa; }
+  .bt-stat td { padding:7px 10px; border-bottom:1px solid rgba(17,24,39,.10); }
+  .bt-stat td:first-child { color:#6b7280; }
   .bt-stat td:last-child { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
-  .bt-legend { display:flex; gap:16px; font-size:12px; color:#a1a1aa; margin:6px 0; }
+  .bt-legend { display:flex; gap:16px; font-size:12px; color:#6b7280; margin:6px 0; }
   .bt-legend .sw { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:5px; vertical-align:2px; }
   .vtag { font-size:11px; padding:2px 8px; border-radius:6px; font-weight:600; margin-left:6px; white-space:nowrap; }
-  .vtag-yx { background:rgba(39,174,96,.12); color:#4ade80; }
-  .vtag-wx { background:rgba(235,87,87,.12); color:#eb5757; }
+  .vtag-yx { background:rgba(39,174,96,.12); color:#16a34a; }
+  .vtag-wx { background:rgba(235,87,87,.12); color:#dc2626; }
   .bt-filter { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:center; }
 </style>
 </head>
@@ -45,7 +45,7 @@
           <option value="因子">因子</option>
         </select>
       </label>
-      <input id="bt-search" placeholder="搜索策略…" style="width:110px;padding:6px 8px;border:1px solid #2a2a30;border-radius:8px;background:#131316;color:#d4d4d8;font-size:12px;outline:none">
+      <input id="bt-search" placeholder="搜索策略…" style="width:110px;padding:6px 8px;border:1px solid #e4e6ef;border-radius:8px;background:#f1f2f7;color:#39404f;font-size:12px;outline:none">
       <label>策略
         <select id="bt-strategy"><option value="">加载中…</option></select>
       </label>
@@ -55,7 +55,7 @@
       <label>止 <input id="bt-end" value="2025-12-31" style="width:92px"></label>
       <button class="v2-btn" id="bt-run" style="margin-left:4px">运行回测</button>
     </div>
-    <div class="mini" id="bt-strategy-desc" style="color:#a1a1aa;margin-top:8px;line-height:1.8">加载策略目录…</div>
+    <div class="mini" id="bt-strategy-desc" style="color:#6b7280;margin-top:8px;line-height:1.8">加载策略目录…</div>
     <div id="bt-result"><div class="mini" style="opacity:.6">选择参数后点「运行回测」（首次加载数据约 5-15s，重复跑 1-2s）</div></div>
   </div>
 
@@ -135,11 +135,11 @@
       kpiVl({ lb: '耗时', v: d.elapsed_s + 's' }, '#a1a1aa') +
       '</div>';
     var legend = '<div class="bt-legend"><span><span class="sw" style="background:#5e6ad2"></span>策略净值</span>' +
-      '<span><span class="sw" style="background:#f2c94c"></span>全池等权基准</span>' +
-      '<span><span class="sw" style="background:#27ae60"></span>超额净值（策略/基准）</span>' +
+      '<span><span class="sw" style="background:#b45309"></span>全池等权基准</span>' +
+      '<span><span class="sw" style="background:#15803d"></span>超额净值（策略/基准）</span>' +
       '<span style="margin-left:auto">' + d.params.stocks + ' 只 · ' + d.params.start + '~' + d.params.end + '</span></div>';
     var navSeries = [{ data: d.nav, color: '#5e6ad2', width: 2 }];
-    if (d.bench_nav && d.bench_nav.length) navSeries.push({ data: d.bench_nav, color: '#f2c94c', width: 1.4, dash: true });
+    if (d.bench_nav && d.bench_nav.length) navSeries.push({ data: d.bench_nav, color: '#b45309', width: 1.4, dash: true });
     if (d.excess_nav && d.excess_nav.length) navSeries.push({ data: d.excess_nav, color: '#27ae60', width: 1.2, dash: true });
     var navChart = svgSeries(navSeries, { x0: d.dates[0], x1: d.dates[d.dates.length - 1] });
     var ddVals = dd.map(function (v) { return v * 100; });
@@ -149,7 +149,7 @@
     var stat = '<table class="bt-stat"><tbody>' +
       '<tr><td>累计收益</td><td style="color:' + annC + '">' + pct(m.total_return) + '</td></tr>' +
       '<tr><td>年化收益</td><td style="color:' + annC + '">' + pct(ann) + '</td></tr>' +
-      '<tr><td>最大回撤</td><td style="color:#27ae60">' + pct(m.max_drawdown) + '</td></tr>' +
+      '<tr><td>最大回撤</td><td style="color:#15803d">' + pct(m.max_drawdown) + '</td></tr>' +
       '<tr><td>年化波动率</td><td>' + pct(m.volatility) + '</td></tr>' +
       '<tr><td>夏普 / 索提诺 / 卡玛</td><td>' + m.sharpe.toFixed(2) + ' / ' + m.sortino.toFixed(2) + ' / ' + m.calmar.toFixed(2) + '</td></tr>' +
       '<tr><td>日胜率 / 月胜率</td><td>' + pct(m.win_rate) + ' / ' + pct(m.monthly_win_rate) + '</td></tr>' +
@@ -159,8 +159,8 @@
     document.getElementById('bt-result').innerHTML =
       kpi + legend +
       '<div style="display:grid;grid-template-columns:1fr 220px;gap:14px;align-items:start">' +
-        '<div>' + navChart + '<div class="mini" style="margin-top:4px;color:#a1a1aa">净值曲线（策略 vs 基准）</div>' +
-        '<div style="margin-top:10px">' + ddChart + '<div class="mini" style="margin-top:4px;color:#a1a1aa">回撤 %（水下面积）</div></div>' +
+        '<div>' + navChart + '<div class="mini" style="margin-top:4px;color:#6b7280">净值曲线（策略 vs 基准）</div>' +
+        '<div style="margin-top:10px">' + ddChart + '<div class="mini" style="margin-top:4px;color:#6b7280">回撤 %（水下面积）</div></div>' +
         '<div>' + stat + '</div>' +
       '</div>' +
       '<div class="mini" style="opacity:.6;margin-top:8px">含成本（佣金万2.6+印花税0.05%+滑点0.1%）；回测非实盘，仅供研究</div>';
@@ -251,7 +251,7 @@
     function fname(p) { return String(p || '').split(/[\\/]/).pop(); }
     var btn = a.has_html
       ? '<a class="v2-btn" href="/dl/backtest_archive/' + encodeURIComponent(fname(a.html)) + '" target="_blank">打开报告</a>'
-      : '<a class="v2-btn" style="background:#16161a;color:var(--navy)" href="/dl/backtest_archive/' + encodeURIComponent(fname(a.json)) + '" target="_blank">查看JSON</a>';
+      : '<a class="v2-btn" style="background:#ffffff;color:var(--navy)" href="/dl/backtest_archive/' + encodeURIComponent(fname(a.json)) + '" target="_blank">查看JSON</a>';
     var latestBadge = a.is_latest ? '<span class="vtag" style="background:rgba(94,106,210,.14);color:#8b5cf6">最新</span>' : '';
     return '<div class="v2-card" style="margin-top:0;padding:14px 16px">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
@@ -260,8 +260,8 @@
           '<span class="vtag ' + (a.verdict === '有效' ? 'vtag-yx' : 'vtag-wx') + '">' + a.verdict + '</span>' +
         '</span>' +
         '<span class="mini" style="opacity:.6">' + R._f(a.generated_at || '') + '</span></div>' +
-      '<div class="mini" style="margin:6px 0 4px;color:#a1a1aa">' + facs + '</div>' +
-      '<div class="mini" style="margin:6px 0;color:#a1a1aa">年化 <b style="color:' + annC + '">' + ann + '</b> · 回撤 <b style="color:#27ae60">' + dd + '</b> · 夏普 <b>' + shp + '</b></div>' + btn + '</div>';
+      '<div class="mini" style="margin:6px 0 4px;color:#6b7280">' + facs + '</div>' +
+      '<div class="mini" style="margin:6px 0;color:#6b7280">年化 <b style="color:' + annC + '">' + ann + '</b> · 回撤 <b style="color:#15803d">' + dd + '</b> · 夏普 <b>' + shp + '</b></div>' + btn + '</div>';
   }
   function renderArchive() {
     var src = afLatest ? latest : history;
@@ -293,7 +293,7 @@
         '<select id="bt-cat" class="lf-btn" style="cursor:pointer">' + cats.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select>' +
         '<span class="mini">有效</span>' +
         '<select id="bt-verd" class="lf-btn" style="cursor:pointer">' + verds.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select>' +
-        '<input id="bt-kw" placeholder="搜索名称/标题/因子" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #2a2a30;border-radius:8px;font-size:12px;outline:none">';
+        '<input id="bt-kw" placeholder="搜索名称/标题/因子" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #e4e6ef;border-radius:8px;font-size:12px;outline:none">';
       document.getElementById('bt-latest').onchange = function () { afLatest = this.checked; renderArchive(); };
       document.getElementById('bt-cat').onchange = function () { afCat = this.value; renderArchive(); };
       document.getElementById('bt-verd').onchange = function () { afVerd = this.value; renderArchive(); };
@@ -305,6 +305,6 @@
 })();
 </script>
 
-<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2a2a30;border:1px solid #3a3a44;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#4ade80"/><circle cx="12.2" cy="9.2" r="0.9" fill="#4ade80"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
+<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
 </body>
 </html>

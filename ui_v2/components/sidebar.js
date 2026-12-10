@@ -1,6 +1,6 @@
 /* ★2026-08-13 #289 深色侧边栏 → ★2026-08-15 StyleKit Linear Style
-   Sidebar: 256px, bg #111114, nav labels #a1a1aa,
-   active item: #5e6ad2 left border + rgba(94,106,210,.2)→#1c1c22 bg.
+   Sidebar: 256px, bg #f4f5f9, nav labels #a1a1aa,
+   active item: #5e6ad2 left border + rgba(94,106,210,.2)→#f3f4f9 bg.
    底部：数据日 + 择时（读 portal_dash，LW.api 冗余兜底） */
 (function () {
   'use strict';

@@ -8,16 +8,16 @@
 <link rel="stylesheet" href="/v2/assets/anim_common.css">
 <link rel="stylesheet" href="/v2/assets/app.css">
 <style>
-  .opp-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.08); font-size:12px; }
-  .opp-row:hover { background:#16161a; }
+  .opp-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border-bottom:1px solid rgba(17,24,39,.10); font-size:12px; }
+  .opp-row:hover { background:#ffffff; }
   .opp-row .code { font-weight:600; min-width:90px; }
   .opp-row .nm { color:var(--muted); min-width:70px; }
-  .tag-ot { font-size:10px; padding:1px 7px; border-radius:8px; background:#1c1c22; color:var(--navy); }
+  .tag-ot { font-size:10px; padding:1px 7px; border-radius:8px; background:#f3f4f9; color:var(--navy); }
   .sc { font-weight:700; min-width:52px; text-align:right; }
   /* ★2026-08-16 对比度修复：暗紫 #5e6ad2 在深色底上可读性差 → 页面级统一提亮（覆盖行内样式） */
-  [style*="color:#5e6ad2"] { color:#aab6fa !important; }
+  [style*="color:#5e6ad2"] { color:#4f46e5 !important; }
   /* 深色底上的暗灰说明文字统一提亮一档 */
-  .opp-row .nm, [style*="color:#a1a1aa"] { color:#c4c4cd !important; }
+  .opp-row .nm, [style*="color:#6b7280"] { color:#6b7280 !important; }
 </style>
 </head>
 <body style="background:var(--bg);margin:0">
@@ -31,7 +31,7 @@
 
   <!-- ★2026-08-15 数据日状态条：盘中显示"最新完整交易日 08-13"属正常（今日 18:30 收盘后更新为 08-14），
        解决"决策栏大量昨天 pitch 误以为数据卡住"的观感 -->
-  <div id="data-day-bar" style="margin-top:10px;padding:8px 14px;background:#16161a;border:1px solid #2a2a30;border-radius:10px;
+  <div id="data-day-bar" style="margin-top:10px;padding:8px 14px;background:#ffffff;border:1px solid #e4e6ef;border-radius:10px;
        font-size:12px;line-height:1.8;display:none"></div>
   <!-- ★降级提示：择时/机会池/科技池任一段数据缺失时明确告知（后端 degraded[] 驱动） -->
   <div id="deg-slot"></div>
@@ -40,7 +40,7 @@
        ★2026-08-16 默认折叠：仅标题行可见，主动点击展开（grid-rows 动画，busy 锁防重复触发） -->
   <div class="v2-card anim-fade-in-up d0" id="buy-order-box" style="margin-top:14px;display:none">
     <div id="buy-order-head" style="display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;padding:2px 0">
-      <span id="buy-order-chev" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:#1c1c22;border:1px solid #2a2a30;color:#a1a1aa;font-size:11px;transition:color .15s,transform .2s">▼</span>
+      <span id="buy-order-chev" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:#f3f4f9;border:1px solid #e4e6ef;color:#6b7280;font-size:11px;transition:color .15s,transform .2s">▼</span>
       <h2 style="margin:0;flex:1;font-size:16px"> 今日买入指令 <span class="tag" id="buy-order-tag">加载中…</span></h2>
       <span class="mini" id="buy-order-state" style="color:var(--muted)">已折叠 · 点击展开</span>
     </div>
@@ -134,10 +134,10 @@
                 done === 'drop' ? '<span class="st-done st-drop">已放弃</span>' :
                 '<span class="mini" style="color:#ffd76a;font-weight:700;text-shadow:0 0 10px rgba(242,201,76,.35)">待审批</span>';
         var scoreTxt = x.score != null ? (+x.score).toFixed(1) : '—';
-        return '<div class="sq-factor" style="background:#1a1a20;border:1px solid rgba(255,255,255,.1)">' +
+        return '<div class="sq-factor" style="background:#f3f4f9;border:1px solid rgba(17,24,39,.10)">' +
           '<span style="font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#ffffff;min-width:86px">' + x.code + '</span>' +
-          '<b style="font-size:13px;min-width:64px;color:#f4f4f5">' + R._f(x.name, '—') + '</b>' +
-          '<span class="tag-ot" style="background:rgba(139,156,246,.18);color:#aab6fa">' + (x.isShort ? '短线 · ' : '') + R._f(x.otype, '—') + '</span>' +
+          '<b style="font-size:13px;min-width:64px;color:#161a22">' + R._f(x.name, '—') + '</b>' +
+          '<span class="tag-ot" style="background:rgba(139,156,246,.18);color:#4f46e5">' + (x.isShort ? '短线 · ' : '') + R._f(x.otype, '—') + '</span>' +
           '<span class="mini" style="color:#c9c9d2">评分 <b style="color:#ffffff">' + scoreTxt + '</b></span>' + st +
           '<span style="margin-left:auto;display:flex;gap:6px;align-items:center">' + actionHtml(x.code, x.name, x.otype) + '</span></div>';
       }
@@ -153,7 +153,7 @@
       var shortC = cands.filter(function (x) { return x.isShort; });
       box.style.display = '';
       body.innerHTML =
-        '<div class="mini" style="margin-bottom:8px;line-height:1.9;color:#a1a1aa">' +
+        '<div class="mini" style="margin-bottom:8px;line-height:1.9;color:#6b7280">' +
           '择时档位 <b style="color:' + (isDefensive ? 'var(--gold)' : 'var(--green)') + '">' + R._f(level) + '（' + R._f(tm.score, '—') + ' 分）</b>' +
           ' · 买入/放弃与下方卡片联动 · 一字涨停自动跳过 · 以开盘实际价成交</div>' +
         section('📈 Pitch 长线（价值/质量/重估）', longC, 'var(--navy)') +
@@ -184,7 +184,7 @@
       } else {
         var chips = held.map(function (p) {
           var ret = p.ret != null ? (p.ret >= 0 ? '+' : '') + (p.ret * 100).toFixed(1) + '%' : '—';
-          return '<span style="display:inline-flex;align-items:center;gap:6px;background:#16161a;border:1px solid #2a2a30;border-radius:8px;padding:5px 11px;font-size:12px">' +
+          return '<span style="display:inline-flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #e4e6ef;border-radius:8px;padding:5px 11px;font-size:12px">' +
             '<b style="color:var(--navy)">' + R._f(p.code) + '</b> ' + R._f(p.name || '').slice(0, 6) +
             '<span style="color:' + (ret[0] === '+' ? '#eb5757' : ret[0] === '-' ? '#27ae60' : '#a1a1aa') + ';font-weight:600">' + ret + '</span></span>';
         }).join('');
@@ -278,18 +278,18 @@
         var nFac = Object.keys(o.factors || {}).length;
         var singleDep = (o.n_types_hit != null && o.n_types_hit <= 1) || (nFac > 0 && nFac <= 1);
         if (!singleDep) return '';
-        return '<span class="pv-badge" style="background:rgba(242,201,76,.12);color:#f2c94c" title="仅 ' +
+        return '<span class="pv-badge" style="background:rgba(242,201,76,.12);color:#b45309" title="仅 ' +
           (nFac > 0 ? nFac + ' 个因子' : '单一类型') + '支撑，存在单因子依赖风险——需主观复核基本面，勿直接照单全收">单因子依赖</span>';
       })(),
       // ★2026-08-14 顶级买点标签（择时高概率+高稀有度+强买入，极其严格——scan 四条件全满足才打标）
-      o.top_buy ? '<span class="pv-badge" style="background:linear-gradient(135deg,#f2c94c,#eb5757);color:#ffffff;font-weight:700;letter-spacing:.5px" title="' + R._f(o.top_buy_note) + '">★ 顶级买点</span>' : '',
+      o.top_buy ? '<span class="pv-badge" style="background:linear-gradient(135deg,#b45309,#dc2626);color:#ffffff;font-weight:700;letter-spacing:.5px" title="' + R._f(o.top_buy_note) + '">★ 顶级买点</span>' : '',
       '<span class="pv-badge ' + R.otypeClass(o.otype) + '">' + R._f(o.otype_name || o.otype) + '</span>',
       // ★2026-08-14 Pitch 改进规格 v2 ⑤：实证徽章（17 年 6 月胜率/均收益——quality_gap 🏆70.4%/+14.6% …）
       //   T1 实证强=绿、T2 中游=蓝、T3 环境敏感=金、负期望=红——用户一眼分清"实证强"vs"弹性"
       o.pitch_badge ? '<span class="pv-badge" style="' +
-        (o.pitch_badge_tier && o.pitch_badge_tier.indexOf('T1') >= 0 ? 'background:rgba(39,174,96,.12);color:#4ade80' :
-         o.pitch_badge_tier && o.pitch_badge_tier.indexOf('T3') >= 0 ? 'background:rgba(242,201,76,.12);color:#f2c94c' :
-         o.pitch_badge_tier && o.pitch_badge_tier.indexOf('负期望') >= 0 ? 'background:rgba(235,87,87,.12);color:#f87171' :
+        (o.pitch_badge_tier && o.pitch_badge_tier.indexOf('T1') >= 0 ? 'background:rgba(39,174,96,.12);color:#16a34a' :
+         o.pitch_badge_tier && o.pitch_badge_tier.indexOf('T3') >= 0 ? 'background:rgba(242,201,76,.12);color:#b45309' :
+         o.pitch_badge_tier && o.pitch_badge_tier.indexOf('负期望') >= 0 ? 'background:rgba(235,87,87,.12);color:#dc2626' :
          'background:rgba(94,106,210,.14);color:#5e6ad2') + '">' + R._f(o.pitch_badge) + '</span>' : '',
       o.size_tier ? '<span class="pv-badge">' + o.size_tier + (o.total_mv_yi != null ? ' ' + o.total_mv_yi + '亿' : '') + '</span>' : '',
       o.express_strong ? '<span class="pv-badge pv-strong">强因子直通</span>' : (o.pitch_sub === 'consensus' ? '<span class="pv-badge pv-consensus">多因子共识</span>' : ''),
@@ -371,7 +371,7 @@
     var badges = [
       o.add_date ? '<span class="pv-badge pv-date">Pitch ' + R._f(o.add_date) + '</span>' : '',
       // ★2026-08-14 科技线标注规格 v1：短线·事件通道标签（与价值线实证徽章互斥——短线亮短线证据）
-      o.channel_tag ? '<span class="pv-badge" style="background:rgba(242,201,76,.12);color:#f2c94c;font-weight:700">' + R._f(o.channel_tag) +
+      o.channel_tag ? '<span class="pv-badge" style="background:rgba(242,201,76,.12);color:#b45309;font-weight:700">' + R._f(o.channel_tag) +
         (o.horizon_hint ? ' ' + R._f(o.horizon_hint) : '') + '</span>' : '',
       '<span class="pv-badge ' + R.otypeClass(o.otype) + '">' + R._f(o.otype_name || o.otype) + '</span>',
       o.size_tier ? '<span class="pv-badge">' + o.size_tier + (o.total_mv_yi != null ? ' ' + o.total_mv_yi + '亿' : '') + '</span>' : '',
@@ -456,7 +456,7 @@
       '<div class="rot-strip">' + bars + '</div>' +
       '<div class="rot-legend-row">' + distHtml + '</div>' +
       boostHtml +
-      (up ? '<div class="mini" style="margin-top:9px;border-top:1px dashed #2a2a30;padding-top:7px">未来日历窗口</div>' + up : '') +
+      (up ? '<div class="mini" style="margin-top:9px;border-top:1px dashed #e4e6ef;padding-top:7px">未来日历窗口</div>' + up : '') +
       '</div>';
   }
   function loadTiming(box) {
@@ -523,7 +523,7 @@
         kpi('市场温度', cur(th) != null ? cur(th) + '/100' : '—', R._f(d.temp_zone) + '（越低越恐慌=买入区）', th, '#8b5cf6', null) +
         kpi('行业宽度', cur(wh) != null ? (cur(wh) * 100).toFixed(0) + '%' : '—', cur(wh) != null && cur(wh) < 0.2 ? '恐慌底部' : '正常', wh, '#2d9cdb',
             cur(wh) != null ? (cur(wh) * 100).toFixed(0) + '%' : null) +
-        kpi('市场拥挤度', cur(ch) != null ? (cur(ch) * 100).toFixed(1) + '%' : '—', R._f(cd.zone) + ' · 拥挤股 ' + (cd.n_crowded != null ? cd.n_crowded : '—') + ' 只', ch, '#f2c94c',
+        kpi('市场拥挤度', cur(ch) != null ? (cur(ch) * 100).toFixed(1) + '%' : '—', R._f(cd.zone) + ' · 拥挤股 ' + (cd.n_crowded != null ? cd.n_crowded : '—') + ' 只', ch, '#b45309',
             cur(ch) != null ? (cur(ch) * 100).toFixed(1) + '%' : null);
 
       box.innerHTML =
@@ -582,7 +582,7 @@
       box.innerHTML =
         '<div class="v2-card" style="margin-top:0"><h2> 机会池 <span class="tag">' + d.n + ' 只 · ' + R._f(d.date) + ' · 类型分布</span></h2>' +
         '<div class="mini" style="margin-bottom:8px">' + statHtml + '</div>' +
-        '<div style="max-height:560px;overflow-y:auto;border:1px solid #26262c;border-radius:8px;padding:4px 6px">' +
+        '<div style="max-height:560px;overflow-y:auto;border:1px solid #e6e8f0;border-radius:8px;padding:4px 6px">' +
         (rows || '<div class="mini">暂无机会</div>') + '</div></div>';
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }
@@ -632,11 +632,11 @@
         });
       });
       var techEvidenceHtml = techBadges.length
-        ? '<div style="margin-top:12px;padding:8px 12px;background:rgba(242,201,76,.12);border:1px solid rgba(242,201,76,.25);border-radius:10px;font-size:11px;line-height:2;color:#f2c94c">' +
+        ? '<div style="margin-top:12px;padding:8px 12px;background:rgba(242,201,76,.12);border:1px solid rgba(242,201,76,.25);border-radius:10px;font-size:11px;line-height:2;color:#b45309">' +
           '<b>短线实证（通道级通用证据 · 风险提示）：</b>' +
           techBadges.map(function (b) {
-            return '<div><b style="color:#f2c94c">' + R._f(b.name) + '</b> ' + R._f(b.value) +
-              (b.note ? ' <span style="color:#f2c94c;opacity:.8">(' + R._f(b.note) + ')</span>' : '') + '</div>';
+            return '<div><b style="color:#b45309">' + R._f(b.name) + '</b> ' + R._f(b.value) +
+              (b.note ? ' <span style="color:#b45309;opacity:.8">(' + R._f(b.note) + ')</span>' : '') + '</div>';
           }).join('') + '</div>'
         : '';
       box.innerHTML = '<div class="v2-card" style="margin-top:0"><h2> Pitch 短线 <span class="tag">' + es.length + ' 只' + (typeTxt ? ' · ' + typeTxt : '') + ' · 带止损/置信度</span></h2>' +
@@ -718,8 +718,8 @@
       }).join('');
       box.innerHTML = '<div class="v2-card" style="margin-top:0"><h2> 竞价因子 <span class="tag">' + d.date + ' · ' + d.n + ' 只 · 过热 ' + d.n_hot + ' 只</span></h2>' +
         '<div class="mini" style="margin-bottom:8px">竞价强度 = 高开幅度 + 竞价量比 + 首5分钟量比；strength≥6 = 高开放量过热 → 机会池减分防追高（T-3 实证 1 日短效 / 5-20 日反转）</div>' +
-        '<div class="mini" style="font-weight:600;margin:8px 0 4px;color:#d4d4d8">竞价强度 Top 15</div>' + (topRows || '<div class="mini">暂无</div>') +
-        '<div class="mini" style="font-weight:600;margin:12px 0 4px;color:#d4d4d8">机会池内过热股（回避）</div>' + (hotRows || '<div class="mini">无过热股</div>') + '</div>';
+        '<div class="mini" style="font-weight:600;margin:8px 0 4px;color:#39404f">竞价强度 Top 15</div>' + (topRows || '<div class="mini">暂无</div>') +
+        '<div class="mini" style="font-weight:600;margin:12px 0 4px;color:#39404f">机会池内过热股（回避）</div>' + (hotRows || '<div class="mini">无过热股</div>') + '</div>';
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }
 
@@ -728,8 +728,8 @@
      参考与排雷，明确标注"不产生买入指令"，避免与决策流混淆。 */
   function loadReference(box) {
     box.innerHTML =
-      '<div style="padding:10px 14px;margin-bottom:12px;background:#16161a;border:1px solid #2a2a30;border-left:3px solid var(--muted);border-radius:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<span class="mini" style="color:#a1a1aa"><b style="color:#a1a1aa">L1 因子参考层</b> — 以下仅参考与排雷，<b style="color:#f2c94c">不产生买入指令</b>；指令只来自上方「今日买入指令」（= 长线/短线待审批卡）：</span>' +
+      '<div style="padding:10px 14px;margin-bottom:12px;background:#ffffff;border:1px solid #e4e6ef;border-left:3px solid var(--muted);border-radius:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<span class="mini" style="color:#6b7280"><b style="color:#6b7280">L1 因子参考层</b> — 以下仅参考与排雷，<b style="color:#b45309">不产生买入指令</b>；指令只来自上方「今日买入指令」（= 长线/短线待审批卡）：</span>' +
         '<a class="v2-btn" href="/subj_quant" style="text-decoration:none">圈方向 · 板块研究台</a>' +
       '</div>' +
       '<div id="ref-turnlow"></div>' +
@@ -747,14 +747,14 @@
     LW.api.get('/api/live/turnlow_top?top_n=20').then(function (d) {
       var items = (d.items) || [];
       var chips = items.map(function (x) {
-        return '<span style="display:inline-flex;align-items:center;gap:5px;background:#131316;border:1px solid #2a2a30;border-radius:8px;padding:4px 9px;margin:2px 3px 2px 0;font-size:12px">' +
+        return '<span style="display:inline-flex;align-items:center;gap:5px;background:#f1f2f7;border:1px solid #e4e6ef;border-radius:8px;padding:4px 9px;margin:2px 3px 2px 0;font-size:12px">' +
           '<b style="color:var(--navy)">' + x.code + '</b> ' + R._f(x.name || '').slice(0, 6) + '</span>';
       }).join('');
       var cov = d.coverage_pct != null ? d.coverage_pct + '%' : '—';
       box.innerHTML = '<div class="v2-card" style="margin-top:0;border-left:3px solid var(--green)">' +
         '<h2> turn_low 防守主力参考 <span class="tag">40日调仓 top20 · T+1 · 无止损无择时 · 数据 ' + R._f(d.date, '—') + '（turn 覆盖 ' + cov + '）</span></h2>' +
-        '<div class="mini" style="margin-bottom:8px;color:#a1a1aa;line-height:1.8">' +
-          '<b style="color:#4ade80">主力组合候选</b>（实证 +15.9%/-8.7%/1.11 · 2019+）：' +
+        '<div class="mini" style="margin-bottom:8px;color:#6b7280;line-height:1.8">' +
+          '<b style="color:#16a34a">主力组合候选</b>（实证 +15.9%/-8.7%/1.11 · 2019+）：' +
           'pitch 高分集中持仓 = -41~-60% 回撤（雷达非引擎）→ 主力建议走 turn_low 分散，pitch 高分只做卫星仓。<br>' +
           '<span style="opacity:.7">调仓 40 交易日一次（下次约 08-28）；周一 19:15 链后以新分数为准（turn 100%）。</span></div>' +
         '<div style="line-height:2.2">' + (chips || '<div class="mini">暂无数据</div>') + '</div></div>';
@@ -770,10 +770,10 @@
         return '<div class="opp-row"><span class="code">' + R._f(r.code) + '</span>' + act +
           '<span class="nm">' + R._f(r.date) + '</span>' +
           '<span class="mini" style="flex:1">' + R._f(r.note, '').slice(0, 30) + '</span>' +
-          (r.env_level ? '<span class="mini" style="color:#a1a1aa">环境 ' + R._f(r.env_level) + ' ' + R._f(r.env_score, '') + '</span>' : '') + '</div>';
+          (r.env_level ? '<span class="mini" style="color:#6b7280">环境 ' + R._f(r.env_level) + ' ' + R._f(r.env_score, '') + '</span>' : '') + '</div>';
       }).join('');
       box.innerHTML = '<div class="v2-card" style="margin-top:0"><h2> 决策记录 <span class="tag">' + list.length + ' 条 · 环境留痕 · 复盘参考</span></h2>' +
-        '<div style="max-height:560px;overflow-y:auto;border:1px solid #26262c;border-radius:8px;padding:4px 6px">' +
+        '<div style="max-height:560px;overflow-y:auto;border:1px solid #e6e8f0;border-radius:8px;padding:4px 6px">' +
         (rows || '<div class="mini">暂无决策记录</div>') + '</div>' +
         '<div class="mini" style="margin-top:8px">远期池 T+1/5/20/60 实战验证见 <a href="/holdings#forward" style="color:var(--navy2)">持仓页 · 远期验证</a></div></div>';
     }).catch(function (e) { box.innerHTML = ' ' + e; });
@@ -783,10 +783,10 @@
      ★2026-08-16 排版优化：同源 iframe 高度自适应（数据加载后按内容撑开，无空白） */
   function loadEtfMap(box) {
     box.innerHTML =
-      '<div class="mini" style="margin-bottom:8px;line-height:1.8;color:#a1a1aa">' +
+      '<div class="mini" style="margin-bottom:8px;line-height:1.8;color:#6b7280">' +
       '<b style="color:var(--navy2)">ETF 映射（配置表达层）</b> —— 策略暴露（turn_low 等）与候选 ETF 的相关性检验、ETF Pitch 卡与小资金配置建议；' +
       '<span style="color:var(--muted)">非买入指令来源，买入指令 = 上方今日买入指令（L2 卡片同源）。</span></div>' +
-      '<iframe id="etf-frame" src="/etf?embed=1" style="width:100%;height:74vh;border:1px solid #2a2a30;border-radius:10px;background:#0f0f12;display:block"></iframe>';
+      '<iframe id="etf-frame" src="/etf?embed=1" style="width:100%;height:74vh;border:1px solid #e4e6ef;border-radius:10px;background:#eef0f6;display:block"></iframe>';
     var fr = document.getElementById('etf-frame');
     if (fr) {
       var fit = function () {
@@ -828,6 +828,6 @@
 })();
 </script>
 
-<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant<span class="beta-mark">β</span></span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2a2a30;border:1px solid #3a3a44;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#4ade80"/><circle cx="12.2" cy="9.2" r="0.9" fill="#4ade80"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
+<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant<span class="beta-mark">β</span></span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
 </body>
 </html>

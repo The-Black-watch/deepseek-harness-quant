@@ -9,45 +9,45 @@
 <link rel="stylesheet" href="/v2/assets/app.css">
 <style>
   .tag-st { font-size:12px; padding:2px 8px; border-radius:6px; white-space:nowrap; font-weight:600; }
-  .tag-ok { background:rgba(39,174,96,.12); color:#4ade80; }
-  .tag-warn { background:rgba(242,201,76,.12); color:#f2c94c; }
-  .tag-bad { background:rgba(235,87,87,.12); color:#eb5757; }
+  .tag-ok { background:rgba(39,174,96,.12); color:#16a34a; }
+  .tag-warn { background:rgba(242,201,76,.12); color:#b45309; }
+  .tag-bad { background:rgba(235,87,87,.12); color:#dc2626; }
   .tag-new { background:rgba(94,106,210,.14); color:#5e6ad2; }
-  .tag-dim { background:#16161a; color:#a1a1aa; }
+  .tag-dim { background:#ffffff; color:#6b7280; }
   .dim-dir { font-size:12px; font-weight:600; }
-  .dir-pos { color:#4ade80; }
-  .dir-neg { color:#eb5757; }
-  .dir-rev { color:#f2c94c; }
+  .dir-pos { color:#16a34a; }
+  .dir-neg { color:#dc2626; }
+  .dir-rev { color:#b45309; }
   /* ★#323 因子用途分层徽章（外包 factor_usage） */
   .tag-usage-ext { background:rgba(94,106,210,.14); color:#8b5cf6; }
-  .tag-usage-frc { background:rgba(242,201,76,.12); color:#f2c94c; }
-  .tag-usage-def { background:rgba(242,201,76,.12); color:#f2c94c; }
-  .tag-usage-dis { background:rgba(235,87,87,.12); color:#eb5757; }
-  .fresh-bar { background:#131316; border:1px solid #2a2a30; border-left:3px solid #f2c94c; border-radius:8px; padding:8px 12px; margin-top:10px; font-size:12px; color:#a1a1aa; }
-  .fresh-bar b { color:#f2c94c; }
+  .tag-usage-frc { background:rgba(242,201,76,.12); color:#b45309; }
+  .tag-usage-def { background:rgba(242,201,76,.12); color:#b45309; }
+  .tag-usage-dis { background:rgba(235,87,87,.12); color:#dc2626; }
+  .fresh-bar { background:#f1f2f7; border:1px solid #e4e6ef; border-left:3px solid #b45309; border-radius:8px; padding:8px 12px; margin-top:10px; font-size:12px; color:#6b7280; }
+  .fresh-bar b { color:#b45309; }
   /* ★#330 生命周期筛选器 + 分钟因子小标 + 相关性热力图 */
   .life-filter { display:flex; gap:6px; margin:10px 0; }
-  .lf-btn { border:1px solid #2a2a30; background:#131316; color:#a1a1aa; font-size:12px; padding:4px 14px; border-radius:14px; cursor:pointer; font-weight:600; transition:all .15s; }
+  .lf-btn { border:1px solid #e4e6ef; background:#f1f2f7; color:#6b7280; font-size:12px; padding:4px 14px; border-radius:14px; cursor:pointer; font-weight:600; transition:all .15s; }
   .lf-btn:hover { border-color:var(--navy2); color:var(--navy2); }
   .lf-btn.active { background:var(--navy2); color:#ffffff; border-color:var(--navy2); }
-  .tag-minute { background:rgba(242,201,76,.12); color:#f2c94c; }
+  .tag-minute { background:rgba(242,201,76,.12); color:#b45309; }
   .corr-wrap { overflow-x:auto; }
   .corr-grid { display:grid; gap:1px; font-size:10px; line-height:1; }
   .corr-cell { aspect-ratio:1; min-width:14px; border-radius:1px; }
-  .corr-lbl { font-size:9px; color:#a1a1aa; white-space:nowrap; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; }
-  .corr-tl { font-size:9px; color:#a1a1aa; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:14px; }
-  .corr-legend-row { display:flex; gap:14px; margin-top:8px; font-size:12px; color:#a1a1aa; }
+  .corr-lbl { font-size:9px; color:#6b7280; white-space:nowrap; writing-mode:vertical-rl; transform:rotate(180deg); text-align:center; }
+  .corr-tl { font-size:9px; color:#6b7280; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:14px; }
+  .corr-legend-row { display:flex; gap:14px; margin-top:8px; font-size:12px; color:#6b7280; }
   /* ★#333 相关性热力图弹出式模态框（完整显示 26×26 + 完整坐标名） */
   .corr-modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:999; }
   .corr-modal.show { display:flex; }
-  .corr-modal-box { background:#131316; border-radius:14px; max-width:94vw; max-height:90vh; overflow:auto; padding:18px 20px; box-shadow:0 20px 60px -20px rgba(0,0,0,.5); }
+  .corr-modal-box { background:#f1f2f7; border-radius:14px; max-width:94vw; max-height:90vh; overflow:auto; padding:18px 20px; box-shadow:0 20px 60px -20px rgba(0,0,0,.5); }
   .corr-modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-  .corr-modal-close { cursor:pointer; font-size:22px; line-height:1; color:#a1a1aa; border:none; background:none; }
-  .corr-modal-close:hover { color:#f4f4f5; }
+  .corr-modal-close { cursor:pointer; font-size:22px; line-height:1; color:#6b7280; border:none; background:none; }
+  .corr-modal-close:hover { color:#161a22; }
   .corr-full-grid { display:grid; gap:2px; }
   .corr-full-cell { width:24px; height:24px; border-radius:2px; }
-  .corr-full-lbl { font-size:12px; color:#a1a1aa; white-space:nowrap; text-align:right; padding-right:6px; display:flex; align-items:center; justify-content:flex-end; }
-  .corr-full-tl { font-size:10px; color:#a1a1aa; writing-mode:vertical-rl; transform:rotate(180deg); display:flex; align-items:flex-start; justify-content:flex-end; padding:2px 0; }
+  .corr-full-lbl { font-size:12px; color:#6b7280; white-space:nowrap; text-align:right; padding-right:6px; display:flex; align-items:center; justify-content:flex-end; }
+  .corr-full-tl { font-size:10px; color:#6b7280; writing-mode:vertical-rl; transform:rotate(180deg); display:flex; align-items:flex-start; justify-content:flex-end; padding:2px 0; }
   .corr-full-corner { width:140px; }
 </style>
 </head>
@@ -74,7 +74,7 @@
 <div class="corr-modal" id="corr-modal">
   <div class="corr-modal-box">
     <div class="corr-modal-head">
-      <h2 id="corr-modal-title" style="margin:0;font-size:15px">相关性热力图 <span class="mini" style="font-weight:400;color:#a1a1aa">红=正相关 · 绿=负相关 · 深色对角线=自身</span></h2>
+      <h2 id="corr-modal-title" style="margin:0;font-size:15px">相关性热力图 <span class="mini" style="font-weight:400;color:#6b7280">红=正相关 · 绿=负相关 · 深色对角线=自身</span></h2>
       <button class="corr-modal-close" id="corr-modal-close">×</button>
     </div>
     <div id="corr-modal-body"></div>
@@ -204,8 +204,8 @@
         var icCell = ic != null ? '<span class="td-num" style="display:inline-block;width:100%">' + ic + '</span>'
           : (isMin ? '<span class="tag-st tag-minute">分钟·滞后</span>' : '<span style="opacity:.4">—</span>');
         return '<tr><td><b>' + R._f(f.name_cn || f.code) + '</b></td>' +
-          '<td style="color:#a1a1aa">' + R._f(f.code) + '</td>' +
-          '<td style="color:#a1a1aa">' + R._f(f.category) + '</td>' +
+          '<td style="color:#6b7280">' + R._f(f.code) + '</td>' +
+          '<td style="color:#6b7280">' + R._f(f.category) + '</td>' +
           '<td>' + dirCell(f.direction) + '</td>' +
           '<td style="text-align:right">' + icCell + '</td>' +
           '<td>' + badge(f.status) + '</td>' +
@@ -251,10 +251,10 @@
               '<td class="td-num">' + t + '</td></tr>';
           }).join('');
           // ★2026-08-15 排版：组内表格限高滚动（通过组 38 因子不再撑爆整页）
-          body = '<div style="max-height:340px;overflow-y:auto;border:1px solid #26262c;border-radius:8px">' +
+          body = '<div style="max-height:340px;overflow-y:auto;border:1px solid #e6e8f0;border-radius:8px">' +
             '<table><thead><tr><th>因子</th><th>状态</th><th style="text-align:right">ICIR120</th><th style="text-align:right">t120</th></tr></thead><tbody>' + trs + '</tbody></table></div>';
         }
-        var accent = g.key === 'ok' ? '#4ade80' : g.key === 'weak' ? '#f2c94c' : '#eb5757';
+        var accent = g.key === 'ok' ? '#16a34a' : g.key === 'weak' ? '#b45309' : '#eb5757';
         return '<div class="v2-card" style="margin-top:0"><h2> ' + g.title + ' <span class="tag">' + list.length + ' 个 · ' + g.desc + '</span></h2>' + body + '</div>';
       }).join('');
       var pass = hr.filter(function (r) { return stripEmoji(r.status || '').indexOf('有效') >= 0 && stripEmoji(r.status || '').indexOf('弱有效') < 0; }).length;
@@ -264,7 +264,7 @@
       var frc = UI.frc_rules || {};
       var frcRules = (frc.rules || []).map(function (r) {
         return '<div class="dt-line"><span class="db">' + R._f(r.factor) + '</span>' +
-          '<span class="mini" style="color:#f2c94c;font-weight:600">' + (r.deduct != null ? '减 ' + r.deduct + ' 分' : '') + '</span>' +
+          '<span class="mini" style="color:#b45309;font-weight:600">' + (r.deduct != null ? '减 ' + r.deduct + ' 分' : '') + '</span>' +
           '<span class="cs">' + R._f(r.ex60) + ' · ' + R._f(r.stability) + '</span></div>';
       }).join('');
       var frcHtml = frcRules
@@ -289,7 +289,7 @@
             '<table><thead><tr><th>因子</th><th style="text-align:right">ICIR120</th><th>状态</th></tr></thead><tbody>' + trs + '</tbody></table></div>';
         }).filter(Boolean).join('');
         if (arRows) {
-          arHtml = '<div class="mini" style="font-weight:600;margin:14px 0 4px;color:#d4d4d8">分级预警（factor_alert_rules · 每日自动）</div>' +
+          arHtml = '<div class="mini" style="font-weight:600;margin:14px 0 4px;color:#39404f">分级预警（factor_alert_rules · 每日自动）</div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">' + arRows + '</div>';
         }
       }
@@ -437,7 +437,7 @@
       var rows = factors.map(function (f, ri) {
         var cells = factors.map(function (g, ci) {
           var c = matrix[ri] ? matrix[ri][ci] : null;
-          if (ri === ci) return '<div class="corr-full-cell" style="background:#111114" title="' + f + '"></div>';
+          if (ri === ci) return '<div class="corr-full-cell" style="background:#f4f5f9" title="' + f + '"></div>';
           return '<div class="corr-full-cell" style="background:' + heatColor(c) + '" title="' + f + ' × ' + g + ' = ' + (c != null ? c.toFixed(3) : '—') + '"></div>';
         }).join('');
         return '<div class="corr-full-lbl" title="' + f + '">' + f + '</div>' + cells;
@@ -445,7 +445,7 @@
       return '<div class="corr-full-grid" style="grid-template-columns:140px repeat(' + n + ',24px)">' + topRow + rows + '</div>' +
         '<div class="corr-legend-row"><span><span style="display:inline-block;width:10px;height:10px;background:rgba(235,87,87,.85);border-radius:1px"></span> 正相关</span>' +
         '<span><span style="display:inline-block;width:10px;height:10px;background:rgba(39,174,96,.85);border-radius:1px"></span> 负相关</span>' +
-        '<span><span style="display:inline-block;width:10px;height:10px;background:#16161a;border-radius:1px"></span> 低/无</span></div>';
+        '<span><span style="display:inline-block;width:10px;height:10px;background:#ffffff;border-radius:1px"></span> 低/无</span></div>';
     }
     var heatArea = hasData
       ? '<button class="v2-btn" id="corr-heat-btn">查看 ' + n + '×' + n + ' 热力图</button>'
@@ -498,7 +498,7 @@
       '<text x="' + (W - PR) + '" y="' + (H - 8) + '" font-size="10" fill="#a1a1aa" text-anchor="end">' + (dates[dates.length - 1] || '') + '</text>' +
       '<text x="' + (W - PR) + '" y="' + (PT + 8) + '" font-size="10" fill="#a1a1aa" text-anchor="end">高 ' + hi.toFixed(2) + '</text>';
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">' + grid + lbl +
-      (benchNav && benchNav.length ? line(benchNav, '#f2c94c', 1.4, true) : '') + line(nav, '#5e6ad2', 2) + '</svg>';
+      (benchNav && benchNav.length ? line(benchNav, '#b45309', 1.4, true) : '') + line(nav, '#5e6ad2', 2) + '</svg>';
   }
 
   function loadBacktest(box) {
@@ -576,7 +576,7 @@
       var annC = d.metrics.annual_return >= 0 ? '#eb5757' : '#27ae60';
       var kpi = '<div style="display:flex;flex-wrap:wrap;gap:18px;margin:10px 0">' +
         '<div class="mini">年化 <b style="font-size:18px;color:' + annC + '">' + ann + '</b></div>' +
-        '<div class="mini">最大回撤 <b style="font-size:18px;color:#27ae60">' + dd + '</b></div>' +
+        '<div class="mini">最大回撤 <b style="font-size:18px;color:#15803d">' + dd + '</b></div>' +
         '<div class="mini">夏普 <b style="font-size:18px">' + shp + '</b></div>' +
         '<div class="mini">期末净值 <b style="font-size:18px">' + (d.metrics.final_nav != null ? d.metrics.final_nav.toFixed(2) : '—') + '</b></div>' +
         '<div class="mini">月胜率 <b style="font-size:18px">' + pct(d.metrics.monthly_win_rate) + '</b></div>' +
@@ -639,8 +639,8 @@
             '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
               '<span><b>' + R._f(a.title || a.name || '回测') + '</b>' + catBadge(a.category) + '</span>' +
               '<span class="mini" style="opacity:.6">' + R._f(a.generated_at || '') + '</span></div>' +
-            '<div class="mini" style="margin:6px 0 4px;color:#a1a1aa">' + facs + '</div>' +
-            '<div class="mini" style="margin:6px 0;color:#a1a1aa">年化 <b style="color:' + annC + '">' + ann + '</b> · 回撤 <b style="color:#27ae60">' + dd + '</b> · 夏普 <b>' + shp + '</b></div>' +
+            '<div class="mini" style="margin:6px 0 4px;color:#6b7280">' + facs + '</div>' +
+            '<div class="mini" style="margin:6px 0;color:#6b7280">年化 <b style="color:' + annC + '">' + ann + '</b> · 回撤 <b style="color:#15803d">' + dd + '</b> · 夏普 <b>' + shp + '</b></div>' +
             '<a class="v2-btn" href="/dl/backtest_archive/' + encodeURIComponent(fname(a.html)) + '" target="_blank">打开报告</a>' +
           '</div>';
         }).join('') + '</div>';
@@ -654,7 +654,7 @@
           '<select id="bt-cat" class="lf-btn" style="cursor:pointer">' +
             cats.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
           '</select>' +
-          '<input id="bt-kw" placeholder="搜索名称/标题/因子" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #2a2a30;border-radius:8px;font-size:12px;outline:none">' +
+          '<input id="bt-kw" placeholder="搜索名称/标题/因子" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #e4e6ef;border-radius:8px;font-size:12px;outline:none">' +
           '<span class="mini" style="opacity:.6">' + archives.length + ' 份</span>' +
         '</div><div id="bt-archive-list"></div>';
       document.getElementById('bt-cat').onchange = function () { afCat = this.value; renderArchive(); };
@@ -686,10 +686,10 @@
         return '<div class="sq-factor" style="padding:7px 10px;margin-bottom:4px">' +
           '<span class="tag-st ' + clsCls + '" style="min-width:52px;text-align:center">' + label.split(' ')[0] + '</span>' +
           '<b style="font-size:13px">' + R._f(r.factor) + '</b>' +
-          '<span class="mini" style="color:#a1a1aa">' + note + '</span>' +
-          (cls === 'B' ? '<span class="mini" style="color:#f2c94c">可反向利用（需模型识别方向）</span>' : '') +
-          (cls === 'A' ? '<span class="mini" style="color:#4ade80">可正常入选股</span>' : '') +
-          (cls === 'C' ? '<span class="mini" style="color:#a1a1aa">不进入决策链</span>' : '') + '</div>';
+          '<span class="mini" style="color:#6b7280">' + note + '</span>' +
+          (cls === 'B' ? '<span class="mini" style="color:#b45309">可反向利用（需模型识别方向）</span>' : '') +
+          (cls === 'A' ? '<span class="mini" style="color:#16a34a">可正常入选股</span>' : '') +
+          (cls === 'C' ? '<span class="mini" style="color:#6b7280">不进入决策链</span>' : '') + '</div>';
       }).join('');
       var nA = rows ? rows.match(/class="tag-st tag-usage-ext"/g) : [];
       var nB = rows ? rows.match(/tag-usage-frc"/g) : [];
@@ -719,6 +719,6 @@
 })();
 </script>
 
-<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2a2a30;border:1px solid #3a3a44;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#4ade80"/><circle cx="12.2" cy="9.2" r="0.9" fill="#4ade80"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
+<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 · 宁缺毋滥</span></div>
 </body>
 </html>

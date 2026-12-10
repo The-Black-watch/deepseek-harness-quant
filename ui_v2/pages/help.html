@@ -9,18 +9,18 @@
 <link rel="stylesheet" href="/v2/assets/app.css">
 <style>
   .funnel-row { display:flex; align-items:center; gap:12px; padding:9px 12px; margin-bottom:6px;
-    background:#16161a; border:1px solid #2a2a30; border-radius:10px; }
-  .funnel-row .f-name { width:90px; font-size:13px; font-weight:700; color:#d4d4d8; flex-shrink:0; }
+    background:#ffffff; border:1px solid #e4e6ef; border-radius:10px; }
+  .funnel-row .f-name { width:90px; font-size:13px; font-weight:700; color:#39404f; flex-shrink:0; }
   .funnel-row .f-n { width:110px; font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; flex-shrink:0; }
-  .funnel-row .f-bar-wrap { flex:1; height:14px; background:#1c1c22; border-radius:7px; overflow:hidden; }
+  .funnel-row .f-bar-wrap { flex:1; height:14px; background:#f3f4f9; border-radius:7px; overflow:hidden; }
   .funnel-row .f-bar { height:100%; border-radius:7px; transition:width .6s ease; }
-  .funnel-row .f-desc { width:210px; font-size:11px; color:#a1a1aa; line-height:1.5; flex-shrink:0; }
+  .funnel-row .f-desc { width:210px; font-size:11px; color:#6b7280; line-height:1.5; flex-shrink:0; }
   .funnel-row .f-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
   .arch { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-top:10px; }
-  .arch .layer { background:#16161a; border:1px solid #2a2a30; border-radius:10px; padding:12px 14px; }
+  .arch .layer { background:#ffffff; border:1px solid #e4e6ef; border-radius:10px; padding:12px 14px; }
   .arch .layer h3 { margin:0 0 6px; font-size:14px; display:flex; align-items:center; gap:8px; }
   .arch .layer .ln { font-size:11px; padding:1px 7px; border-radius:8px; font-weight:700; }
-  .term { padding:6px 0; border-bottom:1px solid rgba(255,255,255,.08); font-size:12px; line-height:1.7; }
+  .term { padding:6px 0; border-bottom:1px solid rgba(17,24,39,.10); font-size:12px; line-height:1.7; }
   .term b { color:var(--navy); min-width:130px; display:inline-block; }
   @media (max-width: 900px) {
     .arch { grid-template-columns:1fr; }
@@ -43,8 +43,8 @@
   <!-- ★2026-08-15 动态决策流程漏斗（核心） -->
   <div class="v2-card anim-fade-in-up" style="margin-top:12px">
     <h2> 动态决策流程漏斗 <span class="tag">/api/live/funnel · 60s 自动刷新 · 每层实时数量</span></h2>
-    <div class="mini" style="margin-bottom:10px;line-height:1.8;color:#a1a1aa">
-      从 <b style="color:#d4d4d8">源头数据</b> 到 <b style="color:#d4d4d8">Pitch 层</b> 的每一层过滤都在真实发生——数字实时拉取，
+    <div class="mini" style="margin-bottom:10px;line-height:1.8;color:#6b7280">
+      从 <b style="color:#39404f">源头数据</b> 到 <b style="color:#39404f">Pitch 层</b> 的每一层过滤都在真实发生——数字实时拉取，
       宽度 = 该层数量占比（漏斗效果）。<b style="color:var(--gold)">为什么只剩 17 只？</b>看淘汰原因统计。
     </div>
     <div id="funnel-box" class="mini" style="line-height:2"> 加载中…</div>
@@ -54,7 +54,7 @@
   <!-- 系统架构（L0/L1/L2） -->
   <div class="v2-card anim-fade-in-up d1" style="margin-top:14px">
     <h2> 系统架构 <span class="tag">三层决策 · 2026-08-15 低频主观量化 CTA 化</span></h2>
-    <div class="mini" style="line-height:1.9;color:#a1a1aa">
+    <div class="mini" style="line-height:1.9;color:#6b7280">
       核心转变：<b>从"因子高分自动选股"→"L0 择时管仓位（参考）+ L2 主观精选管个股 + L1 因子参考管候选"</b>。
       买入指令 = L2 决策卡片聚合（同一套数据源，绝无两套推荐逻辑）。
     </div>
@@ -67,7 +67,7 @@
           防御期（评分&lt;40）revalue/短线情绪审批从严（后端硬门控）。</div>
       </div>
       <div class="layer">
-        <h3><span class="ln" style="background:rgba(242,201,76,.14);color:#f2c94c">L2</span> 主观精选层 · 唯一产生买入指令</h3>
+        <h3><span class="ln" style="background:rgba(242,201,76,.14);color:#b45309">L2</span> 主观精选层 · 唯一产生买入指令</h3>
         <div class="mini" style="color:var(--muted);line-height:1.8"><b>Pitch 长线</b>（价值/质量缺口/重估，1/2/3 年证据+止损）+
           <b>Pitch 短线</b>（情绪/事件，ATR 双倍止损"见光死"）。<br>
           决策页「今日买入指令」= 长+短待审批卡聚合（同源）。<br>
@@ -75,7 +75,7 @@
           ⚠️ 实证：<b style="color:var(--gold)">pitch 高分集中持仓 = -41~-60% 回撤</b>——pitch 是雷达+卫星仓，主力走 turn_low 分散。</div>
       </div>
       <div class="layer">
-        <h3><span class="ln" style="background:rgba(39,174,96,.14);color:#4ade80">L1</span> 因子参考层 · 不产生指令</h3>
+        <h3><span class="ln" style="background:rgba(39,174,96,.14);color:#16a34a">L1</span> 因子参考层 · 不产生指令</h3>
         <div class="mini" style="color:var(--muted);line-height:1.8">因子净化 A/B/C 分类（稳定 47 / 反转 21 / 噪声 55）+ 机会池 + 机器池 + 竞价排雷。<br>
           参考数据：daily_scores（因子池）/ 机会池 / 远期池验证（T+1/5/20/60 实盘归因）。<br>
           turn_low 防守因子：40日 top20、T+1、无止损无择时（+15.9%/-8.7%/1.11，2019+）。</div>
@@ -113,9 +113,9 @@
     <h2> 系统运行状态 <span class="tag">/api/system_live · 30s 自动刷新</span></h2>
     <div class="mini" id="sys-meta" style="color:var(--muted);margin-bottom:8px"> 加载中…</div>
     <div id="sys-db" class="mini" style="line-height:2"></div>
-    <div class="mini" style="font-weight:600;margin:10px 0 4px;color:#d4d4d8">计划任务</div>
+    <div class="mini" style="font-weight:600;margin:10px 0 4px;color:#39404f">计划任务</div>
     <div id="sys-sched" class="mini" style="line-height:1.9"></div>
-    <div class="mini" style="font-weight:600;margin:10px 0 4px;color:#d4d4d8">API 健康（各数据源自定义滞后阈值）</div>
+    <div class="mini" style="font-weight:600;margin:10px 0 4px;color:#39404f">API 健康（各数据源自定义滞后阈值）</div>
     <div id="sys-api" class="mini" style="line-height:2"></div>
   </div>
 
@@ -172,7 +172,7 @@
     </div>
   </details>
 
-  <div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2a2a30;border:1px solid #3a3a44;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#4ade80"/><circle cx="12.2" cy="9.2" r="0.9" fill="#4ade80"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 CTA 化 · 宁缺毋滥</span></div>
+  <div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 低频主观量化 CTA 化 · 宁缺毋滥</span></div>
 </div>
 
 <script src="/v2/core/api.js"></script>
@@ -192,7 +192,7 @@
 
   /* ── ★2026-08-15 动态决策流程漏斗（/api/live/funnel）── */
   var FCOLOR = { '源头数据': '#5e6ad2', '因子库': '#5e6ad2', '硬过滤通过': '#8b5cf6',
-                 '机会池': '#2d9cdb', 'Pitch 候选': '#f2c94c', '待审批': '#f2c94c',
+                 '机会池': '#2d9cdb', 'Pitch 候选': '#b45309', '待审批': '#b45309',
                  '持仓': '#27ae60', '远期池': '#27ae60' };
   function loadFunnel() {
     LW.api.get('/api/live/funnel', { bypass: true }).then(function (d) {

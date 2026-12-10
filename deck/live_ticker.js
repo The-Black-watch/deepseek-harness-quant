@@ -34,12 +34,12 @@
     var pitch = (pools.pitch && pools.pitch.n != null) ? pools.pitch.n : '—';
     // 彭博式条目（红=机会 绿=风险）
     var items = [
-      ['择时', score != null ? score.toFixed(1) : '—', score != null ? (score >= 70 ? '#ff4d4f' : (score >= 55 ? '#faad14' : '#52c41a')) : '#64748b'],
-      ['温度', temp != null ? temp.toFixed(1) + '/100' : '—', temp != null ? (temp <= 30 ? '#ff4d4f' : (temp <= 60 ? '#faad14' : '#52c41a')) : '#64748b'],
-      ['宽度', width != null ? (width * 100).toFixed(0) + '%' : '—', width != null ? (width <= 0.2 ? '#ff4d4f' : '#38bdf8') : '#64748b'],
-      ['拥挤度', crowd != null ? (crowd * 100).toFixed(1) + '%' : '—', crowd != null ? (crowd >= 0.8 ? '#ff4d4f' : (crowd >= 0.5 ? '#faad14' : '#52c41a')) : '#64748b'],
-      ['机会', opp, '#ff4d4f'],
-      ['Pitch', pitch, '#ff4d4f']
+      ['择时', score != null ? score.toFixed(1) : '—', score != null ? (score >= 70 ? '#d92d20' : (score >= 55 ? '#b45309' : '#15803d')) : '#64748b'],
+      ['温度', temp != null ? temp.toFixed(1) + '/100' : '—', temp != null ? (temp <= 30 ? '#d92d20' : (temp <= 60 ? '#b45309' : '#15803d')) : '#64748b'],
+      ['宽度', width != null ? (width * 100).toFixed(0) + '%' : '—', width != null ? (width <= 0.2 ? '#d92d20' : '#0284c7') : '#64748b'],
+      ['拥挤度', crowd != null ? (crowd * 100).toFixed(1) + '%' : '—', crowd != null ? (crowd >= 0.8 ? '#d92d20' : (crowd >= 0.5 ? '#b45309' : '#15803d')) : '#64748b'],
+      ['机会', opp, '#d92d20'],
+      ['Pitch', pitch, '#d92d20']
     ];
     var html = '<div class="lt-track">';
     for (var copy = 0; copy < 2; copy++) {
@@ -89,8 +89,8 @@
     var i = 0;
     function show() {
       var it = items[i % items.length];
-      var color = it.level === 'high' ? '#ff4d4f' : (it.level === 'mid' ? '#faad14' : '#0f172a');
-      var bg = it.level === 'high' ? '#fef2f2' : (it.level === 'mid' ? '#fffbeb' : '#f8fafc');
+      var color = it.level === 'high' ? '#d92d20' : (it.level === 'mid' ? '#b45309' : '#161a22');
+      var bg = it.level === 'high' ? '#fee2e2' : (it.level === 'mid' ? '#fef3c7' : '#f8fafc');
       rot.style.background = bg;
       rot.innerHTML = '<span class="lt-rot-cat" style="color:' + color + '">' + esc(it.cat || '') + '</span>' +
         ' <span class="lt-rot-msg">' + esc(it.msg || '') + '</span>';

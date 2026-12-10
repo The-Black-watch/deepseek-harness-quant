@@ -9,17 +9,17 @@
 <link rel="stylesheet" href="/v2/assets/app.css">
 <style>
   .dt-tabs { display:flex; flex-wrap:wrap; gap:8px; }
-  .dt-tab { border:1px solid #2a2a30; background:#131316; border-radius:8px; padding:10px 14px; min-width:120px; cursor:pointer; }
-  .dt-tab .n { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; color:#f4f4f5; }
-  .dt-tab .nm { font-size:12px; color:#a1a1aa; margin-top:2px; }
-  .dt-line { display:flex; gap:10px; padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.08); font-size:12px; }
-  .dt-line .db { font-weight:600; min-width:140px; color:#f4f4f5; }
-  .dt-line .cs { flex:1; color:#a1a1aa; font-size:12px; line-height:1.6; word-break:break-all; }
-  .dt-inv { display:flex; gap:10px; padding:7px 10px; border-bottom:1px solid rgba(255,255,255,.08); font-size:12px; align-items:baseline; }
+  .dt-tab { border:1px solid #e4e6ef; background:#f1f2f7; border-radius:8px; padding:10px 14px; min-width:120px; cursor:pointer; }
+  .dt-tab .n { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; color:#161a22; }
+  .dt-tab .nm { font-size:12px; color:#6b7280; margin-top:2px; }
+  .dt-line { display:flex; gap:10px; padding:8px 10px; border-bottom:1px solid rgba(17,24,39,.10); font-size:12px; }
+  .dt-line .db { font-weight:600; min-width:140px; color:#161a22; }
+  .dt-line .cs { flex:1; color:#6b7280; font-size:12px; line-height:1.6; word-break:break-all; }
+  .dt-inv { display:flex; gap:10px; padding:7px 10px; border-bottom:1px solid rgba(17,24,39,.10); font-size:12px; align-items:baseline; }
   .dt-inv .nm { font-weight:600; min-width:150px; }
   .dt-inv .kd { min-width:80px; color:#5e6ad2; font-size:12px; }
-  .dt-inv .sz { min-width:70px; text-align:right; font-variant-numeric:tabular-nums; color:#a1a1aa; }
-  .dt-inv .dt { flex:1; color:#a1a1aa; font-size:12px; }
+  .dt-inv .sz { min-width:70px; text-align:right; font-variant-numeric:tabular-nums; color:#6b7280; }
+  .dt-inv .dt { flex:1; color:#6b7280; font-size:12px; }
   .db-sec { margin-top:14px; }
   .db-sec h3 { font-size:13px; font-weight:700; color:#5e6ad2; margin:12px 0 6px; }
 </style>
@@ -69,7 +69,7 @@
     <div id="lineage-box" style="margin-top:6px"> 加载中…</div>
   </div>
 
-  <div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2a2a30;border:1px solid #3a3a44;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#4ade80"/><circle cx="12.2" cy="9.2" r="0.9" fill="#4ade80"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 数据底座 unified.db · 因子实测影响 Pitch 优先级</span></div>
+  <div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 数据底座 unified.db · 因子实测影响 Pitch 优先级</span></div>
 </div>
 
 <script src="/v2/core/api.js"></script>
@@ -148,7 +148,7 @@
       if (_m) {
         var _days = Math.round((new Date(_m[2]) - new Date(_m[1])) / 86400000) + 1;
         if (_days < 30) {
-          btHint = '<div class="mini" style="margin:4px 0 8px;color:#f2c94c;font-weight:600">样本区间 ' + _dr + '（约 ' + _days + ' 天）——代表性有限，因子有效性请以下方「加权结果 · 回测ICIR120」为准</div>';
+          btHint = '<div class="mini" style="margin:4px 0 8px;color:#b45309;font-weight:600">样本区间 ' + _dr + '（约 ' + _days + ' 天）——代表性有限，因子有效性请以下方「加权结果 · 回测ICIR120」为准</div>';
         }
       }
     }
@@ -191,7 +191,7 @@
       return '<div class="dt-line"><span class="db">' + R._f(r[0]) + '</span>' +
         '<span style="min-width:60px;font-variant-numeric:tabular-nums;font-weight:600">' + R._f(r[1]) + '</span>' +
         '<span class="cs">' + R._f(r[2]) + '</span>' +
-        '<span class="mini" style="color:#a1a1aa;flex:none">' + R._f(r[3]) + '</span></div>';
+        '<span class="mini" style="color:#6b7280;flex:none">' + R._f(r[3]) + '</span></div>';
     }).join('');
     document.getElementById('ew-box').innerHTML = ewHtml || '<div class="mini" style="opacity:.6">无配置</div>';
   }).catch(function (e) {
@@ -216,7 +216,7 @@
     var lin = (d.lineage || []).map(function (l) {
       return '<div class="dt-line"><span class="db">' + R._f(l.db_name) + '</span>' +
         '<span class="cs">' + R._f(l.consumers).slice(0, 200) + '</span>' +
-        '<span class="mini" style="color:#a1a1aa;flex:none">' + R._f(l.updated) + '</span></div>';
+        '<span class="mini" style="color:#6b7280;flex:none">' + R._f(l.updated) + '</span></div>';
     }).join('');
     document.getElementById('lineage-box').innerHTML = lin || '<div class="mini" style="opacity:.6">无链路数据</div>';
   }).catch(function (e) {

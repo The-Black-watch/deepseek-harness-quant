@@ -3,13 +3,18 @@
  * JS：<script src="/nav_common.js"></script> 自动渲染导航条（页面名 + 回门户 + 数据截至口径）
  */
 :root {
-  --navy:#f4f4f5; --navy2:#5e6ad2; --gold:#f2c94c; --green:#4ade80;
-  --red:#eb5757; --bg:#0a0a0b; --muted:#a1a1aa; --line:rgba(255,255,255,.08);
+  /* ★浅色主题（2026-12-10 用户要求：颜色换为浅色系列）
+     语义层：--navy/--muted 是**文字**色，--bg/--surface 是**面**色，--line 是分隔线
+     旧深色值 → 浅色值：navy #f4f4f5→#161a22 / bg #f5f6fa→#f5f6fa / muted #a1a1aa→#6b7280 */
+  --navy:#161a22; --navy2:#4f5bd5; --gold:#b45309; --green:#16a34a;
+  --red:#dc2626; --bg:#f5f6fa; --muted:#6b7280; --line:rgba(17,24,39,.10);
+  --surface:#ffffff; --surface-2:#f3f4f9; --surface-3:#eef0f6;
+  --txt:#161a22; --txt-2:#39404f; --accent:#4f5bd5;
+  --shadow-card: 0 1px 2px rgba(17,24,39,.05), 0 1px 3px rgba(17,24,39,.07);
   /* ★#356 StyleKit 设计 token：缓动/圆角/阴影统一（企业简洁风 + 技术等宽数字） */
   --ease-out: cubic-bezier(0.16,1,0.3,1);       /* expo-out：入场/数字滚动 */
   --ease-hover: cubic-bezier(0.33,1,0.68,1);    /* hover 微交互 */
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px;      /* 圆角三档 */
-  --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.06);
   --shadow-hover: 0 12px 24px -8px rgba(0,0,0,.16), 0 4px 8px -4px rgba(0,0,0,.10);
   --shadow-main: 0 8px 30px -10px rgba(94,106,210,.35);
   --font-sans: "Inter","PingFang SC","Microsoft YaHei","Segoe UI",-apple-system,"Helvetica Neue",sans-serif;
@@ -18,20 +23,21 @@
 .lw-nav {
   position:sticky; top:0; z-index:999;
   display:flex; align-items:center; gap:14px;
-  background:linear-gradient(90deg,#141419,#1d1d28);
-  color:#ffffff; padding:8px 18px; border-radius:10px; margin-bottom:14px;
-  font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.18);
+  background:linear-gradient(90deg,#ffffff,#f7f8fc);
+  color:var(--txt); padding:8px 18px; border-radius:10px; margin-bottom:14px;
+  border:1px solid var(--line);
+  font-size:13px; box-shadow:0 1px 3px rgba(17,24,39,.06);
 }
-.lw-nav .lw-logo { font-weight:700; font-size:14px; color:#ffffff; text-decoration:none; letter-spacing:.5px; }
-.lw-nav .lw-logo b { color:#f2c94c; }
+.lw-nav .lw-logo { font-weight:700; font-size:14px; color:var(--txt); text-decoration:none; letter-spacing:.5px; }
+.lw-nav .lw-logo b { color:#b45309; }
 .lw-nav .lw-page { font-size:13px; opacity:.95; }
 .lw-nav .lw-sp { flex:1; }
-.lw-nav .lw-date { font-size:12px; color:rgba(255,255,255,.65); }
+.lw-nav .lw-date { font-size:12px; color:rgba(17,24,39,.55); }
 .lw-nav a.lw-home {
   display:inline-flex; align-items:center; gap:5px;
   font-size:12px; color:#ffffff; text-decoration:none; font-weight:600;
   background:linear-gradient(135deg,#5e6ad2,#8b5cf6);
-  border:1px solid rgba(255,255,255,.25); border-radius:14px; padding:3px 12px;
+  border:1px solid rgba(17,24,39,.22); border-radius:14px; padding:3px 12px;
   box-shadow:0 1px 4px rgba(0,0,0,.15);
   transition:transform .15s, box-shadow .15s, filter .15s;
 }
@@ -39,10 +45,10 @@
 .lw-nav a.lw-home:active { transform:translateY(0); }
 .lw-nav .lw-badge {
   font-size:10px; padding:1px 7px; border-radius:10px;
-  background:rgba(255,255,255,.14); color:#FFE9A8;
+  background:rgba(17,24,39,.14); color:#FFE9A8;
 }
 .lw-tip {
-  font-size:12px; color:var(--muted); background:#16161a;
+  font-size:12px; color:var(--muted); background:#ffffff;
   border:1px dashed var(--line); border-radius:8px; padding:6px 10px; margin:8px 0;
   line-height:1.7;
 }
@@ -51,7 +57,7 @@
  */
 .lw-empty {
   text-align:center; padding:34px 16px; margin:12px 0;
-  background:#131316; border:1px dashed var(--line); border-radius:10px;
+  background:#f1f2f7; border:1px dashed var(--line); border-radius:10px;
   color:var(--muted); font-size:13px; line-height:1.9;
 }
 .lw-empty b { color:var(--navy); font-size:14px; display:block; margin-bottom:4px; }
@@ -109,7 +115,7 @@
 
 /* 4) 微光扫过（shimmer：Apple 风格加载占位） */
 @keyframes anim-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
-.anim-shimmer{background:linear-gradient(90deg,#a1a1aa 25%,#d4d4d8 37%,#a1a1aa 63%);
+.anim-shimmer{background:linear-gradient(90deg,#6b7280 25%,#39404f 37%,#6b7280 63%);
   background-size:200% 100%;animation:anim-shimmer 2s linear infinite;border-radius:.375rem}
 
 /* 5) 脉冲光环（pulse-ring：状态指示呼吸灯——绿=正常/琥珀=预警） */
@@ -118,14 +124,14 @@
   70%{box-shadow:0 0 0 9px rgba(39,174,96,0)}
   100%{box-shadow:0 0 0 0 rgba(39,174,96,0)}
 }
-.anim-pulse-ring{width:9px;height:9px;border-radius:50%;background:#27ae60;
+.anim-pulse-ring{width:9px;height:9px;border-radius:50%;background:#15803d;
   animation:anim-pulse-ring 2s ease-out infinite;display:inline-block}
 @keyframes anim-pulse-ring-amber{
   0%{box-shadow:0 0 0 0 rgba(242,201,76,.45)}
   70%{box-shadow:0 0 0 9px rgba(242,201,76,0)}
   100%{box-shadow:0 0 0 0 rgba(242,201,76,0)}
 }
-.anim-pulse-ring.amber{background:#f2c94c;animation:anim-pulse-ring-amber 2s ease-out infinite}
+.anim-pulse-ring.amber{background:#b45309;animation:anim-pulse-ring-amber 2s ease-out infinite}
 
 /* 6) 区块淡入上滑（fade-in-up：主区块入场，.d1/.d2/.d3 递进延迟） */
 @keyframes anim-fade-in-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
@@ -142,21 +148,21 @@
 
 /* ═══════════ #166 动态行情条（live_ticker）═══════════
    用户需求：文字一直在动，像金融系统——顶部滚动行情 + 信息轮播 */
-.lt-bar{overflow:hidden;white-space:nowrap;background:#050a18;border-radius:6px;
+.lt-bar{overflow:hidden;white-space:nowrap;background:#f1f3f9;border-radius:6px;
   padding:9px 0;margin-bottom:14px;position:relative}
 .lt-track{display:inline-block;white-space:nowrap;
   animation:lt-scroll 14s linear infinite;will-change:transform}
 .lt-bar:hover .lt-track{animation-play-state:paused}
 @keyframes lt-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-.lt-item{display:inline-flex;align-items:center;gap:5px;margin:0 18px;font-size:12px;color:#a1a1aa}
-.lt-item b{color:#d4d4d8;font-weight:600}
+.lt-item{display:inline-flex;align-items:center;gap:5px;margin:0 18px;font-size:12px;color:#6b7280}
+.lt-item b{color:#39404f;font-weight:600}
 .lt-val{font-variant-numeric:tabular-nums;font-weight:700}
 .lt-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
-.lt-msg .lt-val{color:#7dd3fc!important;font-weight:500}
+.lt-msg .lt-val{color:#0369a1!important;font-weight:500}
 
 /* 动态信息轮播（5s/条 切换 + 淡入） */
-.lt-rotator{background:#16161a;border:1px solid #2a2a30;border-radius:10px;
-  padding:10px 16px;font-size:12px;color:#d4d4d8;margin-bottom:14px;min-height:38px;
+.lt-rotator{background:#ffffff;border:1px solid #e4e6ef;border-radius:10px;
+  padding:10px 16px;font-size:12px;color:#39404f;margin-bottom:14px;min-height:38px;
   display:flex;align-items:center;gap:8px;overflow:hidden}
 .lt-rot-cat{font-weight:700;flex-shrink:0}
 .lt-rot-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
