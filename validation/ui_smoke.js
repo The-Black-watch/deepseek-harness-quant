@@ -107,6 +107,10 @@ global.LW = {
     riskFlagCN(t) { return t || ''; },
     color(v) { return v >= 0 ? '#eb5757' : '#27ae60'; },
     countUp() {},
+    degradedNote(d) {   // ★与 ui_v2/core/render.js 同签名（缺桩会让页面 then 回调抛 TypeError 假阴性）
+      var deg = (d && d.degraded) || [];
+      return deg.length ? ('[degraded:' + deg.length + ']') : '';
+    },
   },
   icons: { bar: '<svg></svg>' },
   tabs: {
