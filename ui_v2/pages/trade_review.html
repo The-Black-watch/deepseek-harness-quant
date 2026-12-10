@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Deepseek HARNESS Quant · 交割单复盘</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/v2/assets/ui_common.css">
+<link rel="stylesheet" href="/v2/assets/anim_common.css">
+<link rel="stylesheet" href="/v2/assets/app.css">
+<style>
+  .kpi-row { display:flex; gap:10px; flex-wrap:wrap; }
+  .kpi { flex:1; min-width:130px; background:#fff; border:1px solid #e8eaf1; border-radius:10px; padding:12px 14px; }
+  .kpi .k { font-size:12px; color:#6b7280; margin-bottom:4px; }
+  .kpi .v { font-size:20px; font-weight:700; color:#161a22; }
+  .v.up { color:#dc2626; } .v.down { color:#16a34a; }
+  .rule-card { background:#fff; border:1px solid #e8eaf1; border-radius:10px; padding:14px; margin-bottom:10px; }
+  .rule-card .rc-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .rule-badge { background:#fef2f2; color:#dc2626; font-weight:700; font-size:12px; padding:2px 10px; border-radius:999px; border:1px solid #fecaca; }
+  .rule-count { font-size:20px; font-weight:700; color:#dc2626; }
+  .rule-card ul { margin:4px 0 0; padding-left:18px; font-size:13px; color:#39404f; line-height:1.8; }
+  .law-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+  .law { background:#f8f9fc; border:1px solid #e8eaf1; border-radius:10px; padding:12px; }
+  .law b { display:block; margin-bottom:4px; font-size:13px; color:#161a22; }
+  .law span { font-size:12px; color:#6b7280; line-height:1.7; }
+  .stage-row { display:flex; gap:6px; flex-wrap:wrap; }
+  .stage { flex:1; min-width:110px; background:#f8f9fc; border:1px solid #e8eaf1; border-radius:10px; padding:10px; text-align:center; }
+  .stage b { font-size:13px; display:block; }
+  .stage span { font-size:11px; color:#6b7280; display:block; margin-top:3px; line-height:1.6; }
+  table.rt { width:100%; border-collapse:collapse; font-size:13px; }
+  table.rt th { text-align:left; padding:6px 8px; border-bottom:2px solid #e8eaf1; color:#6b7280; font-weight:600; }
+  table.rt td { padding:6px 8px; border-bottom:1px solid #f0f1f5; color:#161a22; }
+  .h2t { font-size:15px; font-weight:700; margin:18px 0 10px; padding-left:10px; border-left:3px solid #5e6ad2; }
+  .big-save { background:linear-gradient(135deg,#fff7ed,#fff); border:1px solid #fed7aa; border-radius:12px; padding:16px 18px; margin-top:14px; }
+  .big-save .num { font-size:26px; font-weight:800; color:#ea580c; }
+</style>
+</head>
+<body>
+<div id="sidebar"></div>
+<div class="v2-wrap">
+  <div class="v2-h"><span class="bar"></span><h1>交割单复盘</h1><span class="sub">野人哥规则体检 · 避雷 · 操作优化（基于真实交割单 FIFO 回合分析）</span></div>
+  <div id="trav-box" class="mini" style="opacity:.6;margin-top:14px">加载交割单分析…</div>
+</div>
+
+<script src="/v2/core/api.js"></script>
+<script src="/v2/core/render.js"></script>
+<script src="/v2/components/icons.js"></script>
+<script src="/v2/components/search.js"></script>
+<script src="/v2/components/sidebar.js"></script>
+<script>
+(function () {
+  LW.sidebar.render('sidebar', {active: 'trav'});
+  var R = LW.render;
+  var fmtY = function (n) { return '¥' + (n == null ? '—' : Math.round(n).toLocaleString('zh-CN')); };
+  var cls = function (n) { return n >= 0 ? 'up' : 'down'; };
+
+  function kpi(k, v, c) {
+    return '<div class="kpi"><div class="k">' + k + '</div><div class="v ' + (c || '') + '">' + v + '</div></div>';
+  }
+
+  function eqCurve(pts) {
+    if (!pts || !pts.length) return '';
+    var w = 760, h = 160, pad = 8;
+    var ys = pts.map(function (p) { return p[1]; });
+    var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+    if (hi === lo) hi = lo + 1;
+    var X = function (i) { return pad + (w - 2 * pad) * i / Math.max(pts.length - 1, 1); };
+    var Y = function (v) { return h - pad - (h - 2 * pad) * (v - lo) / (hi - lo); };
+    var path = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ');
+    var zero = Y(0);
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;max-width:760px">' +
+      '<line x1="' + pad + '" y1="' + zero + '" x2="' + (w - pad) + '" y2="' + zero + '" stroke="#d1d5db" stroke-dasharray="4 4"/>' +
+      '<path d="' + path + '" fill="none" stroke="#5e6ad2" stroke-width="2"/></svg>' +
+      '<div class="mini" style="opacity:.6">累计盈亏曲线（元）：最低 ' + fmtY(lo) + ' / 最高 ' + fmtY(hi) + '</div>';
+  }
+
+  function lawsHtml() {
+    var laws = [
+      ['止损铁律', '单笔最大亏损 -5%~-7% 无条件砍；破锚立即走；严禁死扛、严禁补仓摊成本。'],
+      ['盈亏比前置', '潜在盈利÷潜在止损 ≥3:1 才值得做（最少 2:1）。胜率 50% + 盈亏比 3:1 长期必盈。'],
+      ['持仓集中', '同一时间持仓严格 2~3 只以内，资金集中最强核心，去弱留强。'],
+      ['动态降仓', '连亏 2~3 笔 → 降至试错仓或强制空仓 3~5 天；阶段回撤 -10%~-15% → 停开新仓复盘。'],
+      ['仓位金字塔', '试错 5%~10% → 确认 20%~30% → 主仓 ≤50%；禁止满仓梭哈、被套补仓。'],
+      ['慢就是快', '赚认知钱和纪律钱，不是消息钱。模式外机会涨上天也是诱饵。']
+    ];
+    return '<div class="law-grid">' + laws.map(function (l) {
+      return '<div class="law"><b>' + l[0] + '</b><span>' + l[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function stagesHtml() {
+    var st = [
+      ['冰点期', '仓位 0 或 ≤5%：防守空仓，仅转折点极轻仓试错破冰首板'],
+      ['启动期', '仓位 5%~10%：轻仓出手最先封板强先锋 / 一进二换手板'],
+      ['发酵/主升', '仓位 20%~40%（单票≤50%）：真龙首分歧低吸 / 弱转强确认'],
+      ['高潮期', '减至 20%~30%：绝不追高，去弱留强、分批减仓'],
+      ['退潮期', '仓位 0：无条件清仓，停止一切低吸和打板尝试']
+    ];
+    return '<div class="stage-row">' + st.map(function (s) {
+      return '<div class="stage"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function render(d) {
+    var r = d.review;
+    var h = '';
+    // KPI
+    h += '<div class="kpi-row">' +
+      kpi('总盈亏', fmtY(r.total_pnl), cls(r.total_pnl)) +
+      kpi('回合胜率', r.win_rate + '%（' + r.n_win + '胜' + r.n_loss + '负）') +
+      kpi('盈亏比', r.plr, r.plr >= 1 ? 'up' : 'down') +
+      kpi('回合数', r.n_rounds + '（' + r.n_trades + ' 笔成交）') +
+      kpi('平均持股', r.avg_days + ' 天') +
+      '</div>';
+    // 优化建议
+    h += '<div class="big-save"><b>💡 操作优化（量化）：</b>' +
+      '本账户 <b style="color:#dc2626">' + r.n_rule_stop + '</b> 笔单笔亏损超过 -7%，' +
+      '若开仓前写好防守位、破位即机械止损（-7% 铁律），可挽回约 <span class="num">' + fmtY(r.savings_7pct) + '</span>' +
+      '（占当前总亏损 ' + (r.savings_7pct * 100 / Math.abs(r.total_pnl)).toFixed(0) + '%）。' +
+      '叠加深亏死扛、超市战法、连亏不降仓三项纪律漏洞——<b>核心不是选股差，而是止损与仓位纪律缺失</b>。</div>';
+    // 权益曲线
+    h += '<div class="h2t">累计盈亏曲线</div>' + eqCurve(r.equity_curve);
+    // 规则体检
+    h += '<div class="h2t">野人哥规则体检（违规越多 = 系统漏洞越大）</div>';
+    (r.findings || []).forEach(function (f) {
+      h += '<div class="rule-card"><div class="rc-head"><span class="rule-badge">违规</span><b>' + R._f(f.rule) + '</b>' +
+        '<span class="rule-count">×' + f.count + '</span></div><ul>' +
+        (f.detail || []).slice(0, 6).map(function (x) { return '<li>' + R._f(x) + '</li>'; }).join('') +
+        (f.count > (f.detail || []).length ? '<li style="opacity:.6">… 共 ' + f.count + ' 例</li>' : '') +
+        '</ul></div>';
+    });
+    // 最差回合
+    var worst = (r.rounds || []).slice().sort(function (a, b) { return a.pnl - b.pnl; }).slice(0, 10);
+    if (worst.length) {
+      h += '<div class="h2t">亏损最大回合 Top 10</div><table class="rt"><tr><th>股票</th><th>买入</th><th>卖出</th><th>持股</th><th>投入</th><th>盈亏</th><th>收益率</th></tr>' +
+        worst.map(function (w) {
+          return '<tr><td>' + R._f(w.name) + ' ' + w.code + '</td><td>' + w.entry + '</td><td>' + w.exit + '</td><td>' + w.days + '天</td>' +
+            '<td>' + fmtY(w.invest) + '</td><td class="' + cls(w.pnl) + '"><b>' + fmtY(w.pnl) + '</b></td><td class="' + cls(w.pct) + '">' + w.pct + '%</td></tr>';
+        }).join('') + '</table>';
+    }
+    // 避雷提示：龙虎榜上榜股
+    if (r.lhb_hits && r.lhb_hits.length) {
+      h += '<div class="h2t">避雷扫描 · 曾上龙虎榜的交割股（' + r.lhb_hits.length + ' 只：游资博弈票，散户胜率天然偏低）</div>' +
+        '<div class="mini" style="line-height:1.9">' + r.lhb_hits.slice(0, 40).map(function (x) { return x[0]; }).join(' · ') + ' …</div>';
+    }
+    // 野人哥铁律参考
+    h += '<div class="h2t">六条铁律 · 盘前速记</div>' + lawsHtml();
+    h += '<div class="h2t">情绪周期五阶段 · 仓位动作</div>' + stagesHtml();
+    h += '<div class="h2t">开仓前自检三问</div><ol class="mini" style="line-height:2;padding-left:20px">' +
+      '<li>这笔交易完完全全在我的交易模式之内吗？（拒绝分时好看 / 听消息 / 群喊单的随手单）</li>' +
+      '<li>当前情绪周期环境与板块梯队允许我做这个动作吗？（主升做分歧，高潮渐减仓，退潮死管手）</li>' +
+      '<li>做错了，防守锚定点清晰吗？能无条件机械止损吗？（不知止损不推仓，不知防守不开仓）</li></ol>';
+    h += '<div class="mini" style="margin-top:8px;opacity:.6">数据文件：' + d.file + ' · 分析口径：FIFO 净持仓配对 · 生成于 ' + r.asof + '</div>';
+    document.getElementById('trav-box').innerHTML = h;
+  }
+
+  LW.api.get('/api/trade_review', { bypass: true }).then(render).catch(function (e) {
+    document.getElementById('trav-box').innerHTML = '<div class="mini" style="color:var(--muted)">加载失败：' + e + '（需先跑 python3 build_trade_review.py）</div>';
+  });
+})();
+</script>
+
+<div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="opacity:.5"> · 复盘纠错 · 宁缺毋滥</span></div>
+</body>
+</html>

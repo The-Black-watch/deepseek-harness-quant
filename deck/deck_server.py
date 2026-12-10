@@ -261,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._v2_page("help.html", "help missing")
         if path == "/report" or path == "/report.html":   # ★#298 日报页（v2：读 /api/daily_report 展示自动生成的日报）
             return self._v2_page("report.html", "report missing")
+        if path == "/trade_review" or path == "/trade_review.html":   # ★2026-12-11 交割单复盘页（野人哥规则体检 + 操作优化建议，读 /api/trade_review）
+            return self._v2_page("trade_review.html", "trade_review missing")
         if path == "/data" or path == "/data.html":   # ★#310 数据资产页（v2：读 /api/live/data_assets 展示 unified.db 可读性）
             return self._v2_page("data.html", "data missing")
         if path == "/backtest" or path == "/backtest.html":   # ★2026-08-14 回测档案页（读 /api/live/backtest_archive 列出可视化+存档）
@@ -686,6 +688,29 @@ class Handler(BaseHTTPRequestHandler):
                 _ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"                     if _name.endswith(".xlsx") else "text/html; charset=utf-8"
                 return self._send(200, _fp.read_bytes(), _ct)
             return self._send(404, b"file not found")
+        if path == "/api/trade_review":   # ★2026-12-11 交割单复盘（野人哥规则体检 + 量化优化建议；读 output/trade_review_*.json 最新一份）
+            try:
+                import json as _json, glob as _glob
+                _files = sorted(_glob.glob(str(BASE / "output" / "trade_review_*.json")))
+                if not _files:
+                    return self._send_json({"ok": False, "error": "暂无交割单分析（跑 python3 build_trade_review.py 生成）"}, 404)
+                _d = _json.loads(open(_files[-1], encoding="utf-8").read())
+                # ★量化优化建议：若严守 -7% 止损铁律，R1/R2 违规回合可挽回的亏损
+                # 挽回 = 按 -7% 止损的亏损(-0.07*invest) - 实际亏损(pnl，负数)
+                _sav = 0.0
+                _n_stop = 0
+                for _r in _d.get("rounds", []):
+                    _pct = _r.get("pct")
+                    if _pct is not None and _pct < -7 and _r.get("invest"):
+                        _v = -0.07 * _r["invest"] - (_r.get("pnl") or 0)
+                        if _v > 0:
+                            _sav += _v
+                            _n_stop += 1
+                _d["savings_7pct"] = round(_sav, 0)
+                _d["n_rule_stop"] = _n_stop
+                return self._send_json({"ok": True, "review": _d, "file": _files[-1].split("/")[-1]})
+            except Exception as e:
+                return self._send_json({"ok": False, "error": str(e)}, 500)
         if path == "/api/stock_check":   # ★2026-08-10 个股交叉评级（GET ?code=000650）
             try:
                 import urllib.parse

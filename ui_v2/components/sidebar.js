@@ -35,6 +35,7 @@
   ];
   // ★P2 菜单收敛（2026-08-15）：主菜单 6 项（门户/控制/决策/持仓/因子/回测）+「更多」分组（日报/数据/说明）
   var MORE = [
+    { id: 'trav',    label: '复盘', ic: 'doc',  url: '/trade_review' },
     { id: 'report',  label: '日报', ic: 'doc',  url: '/report' },
     { id: 'data',    label: '数据', ic: 'db',   url: '/data' },
     { id: 'help',    label: '说明', ic: 'help', url: '/help' }
