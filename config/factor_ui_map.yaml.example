@@ -77,7 +77,7 @@ sections:
   tab_backtest:
     name: 动态回测
     source: backtest/bt_runner.py → output/backtest_archive/
-    probe: output/backtest_archive/*.json
+    probe: data/cache/bars.db   # 有行情即可跑（缺 hist_mv.db 时自动用流动性宇宙）
     drives_decision: false
-    needs: bars.db + hist_mv.db
+    needs: bars.db（hist_mv.db 可选，缺则用近 90 日成交额宇宙）
     note: 结果归档供人看，不回写推荐
