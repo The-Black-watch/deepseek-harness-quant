@@ -19,6 +19,7 @@ for _k in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy"
     os.environ.pop(_k, None)
 
 import sys
+import sqlite3          # ★修复：main() 末尾汇总段用了 sqlite3，但此前只在 already_done() 内局部导入 → 每次全量下载收尾必 NameError
 import time
 import argparse
 import threading

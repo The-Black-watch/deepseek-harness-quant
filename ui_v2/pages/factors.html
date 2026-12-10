@@ -505,9 +505,10 @@
     var html =
       '<div class="v2-card" style="margin-top:0"><h2> 动态回测 <span class="tag">按参数即时跑 · 向量化引擎</span></h2>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;align-items:end">' +
+        // ★动态化铁律：策略清单来自 /api/live/backtest_strategies（config/strategies.yaml 驱动），
+        //   不在前端写死——新增策略改配置即可出现在这里
         '<label class="mini">策略 <select id="bt-strategy" style="margin-left:4px">' +
-          '<option value="tech3">技术三因子（rps反转+低波+近高）</option>' +
-          '<option value="script1">脚本1三因子（营收+市值+Beta）</option>' +
+          '<option value="">加载策略目录…</option>' +
         '</select></label>' +
         '<label class="mini">TopN <input id="bt-topn" type="number" value="5" min="1" max="20" style="width:56px;margin-left:4px"></label>' +
         '<label class="mini">股票数 <input id="bt-stocks" type="number" value="300" min="50" max="3000" step="50" style="width:76px;margin-left:4px"></label>' +
@@ -522,6 +523,51 @@
 
     box.innerHTML = html;
     function pct(v) { return (v == null || isNaN(v)) ? '—' : (v * 100).toFixed(1) + '%'; }
+
+    /* ★策略目录（动态）：GET /api/live/backtest_strategies → {ok, strategies:{id:{name,category,instant,defaults,factors,desc}}} */
+    var BT_STRATS = null;
+    function strategyName(id) {
+      var m = BT_STRATS && BT_STRATS[id];
+      return m ? (m.name || id) : '';
+    }
+    function applyStrategyDefaults(id) {
+      var m = BT_STRATS && BT_STRATS[id];
+      var def = (m && m.defaults) || {};
+      var topnEl = document.getElementById('bt-topn');
+      var stkEl = document.getElementById('bt-stocks');
+      if (topnEl && def.topn != null) topnEl.value = def.topn;
+      if (stkEl && def.stocks != null) stkEl.value = def.stocks;
+      // instant=false 的策略是批处理（如 factor_all），运行按钮禁用并提示
+      var runEl = document.getElementById('bt-run');
+      if (runEl) {
+        var batch = m && m.instant === false;
+        runEl.disabled = !!batch;
+        runEl.textContent = batch ? '批处理策略（走归档）' : '运行回测';
+        runEl.title = batch ? '该策略为批处理任务，结果见下方历史归档' : '';
+      }
+    }
+    function loadStrategyCatalog() {
+      LW.api.get('/api/live/backtest_strategies').then(function (d) {
+        var sel = document.getElementById('bt-strategy');
+        if (!sel) return;
+        var strats = (d && d.strategies) || {};
+        BT_STRATS = strats;
+        var ids = Object.keys(strats);
+        if (!ids.length) { sel.innerHTML = '<option value="">（配置无策略）</option>'; return; }
+        sel.innerHTML = ids.map(function (id) {
+          var m = strats[id] || {};
+          var cat = m.category ? ('［' + m.category + '］') : '';
+          var desc = m.desc || (m.factors || []).join('+');
+          return '<option value="' + id + '">' + cat + (m.name || id) +
+                 (desc ? '（' + desc + '）' : '') + (m.instant === false ? ' ·批处理' : '') + '</option>';
+        }).join('');
+        sel.onchange = function () { applyStrategyDefaults(this.value); };
+        applyStrategyDefaults(sel.value);
+      }).catch(function () {
+        var sel = document.getElementById('bt-strategy');
+        if (sel) sel.innerHTML = '<option value="">（策略目录加载失败）</option>';
+      });
+    }
     function renderResult(d) {
       var m = d.metrics || {};
       var ann = d.metrics.annual_return != null ? pct(d.metrics.annual_return) : '—';
@@ -539,7 +585,7 @@
       document.getElementById('bt-result').innerHTML =
         kpi + svgNav(d.dates, d.nav, d.bench_nav) +
         '<div class="mini" style="opacity:.6;margin-top:6px">蓝=策略净值 · 金虚线=全池等权基准 · ' +
-        (d.params.strategy === 'script1' ? '脚本1三因子' : '技术三因子') + ' · Top' + d.params.topn +
+        (strategyName(d.params.strategy) || d.params.strategy) + ' · Top' + d.params.topn +
         ' · ' + d.params.stocks + ' 只 · ' + d.params.start + '~' + d.params.end + '</div>';
     }
     document.getElementById('bt-run').onclick = function () {
@@ -557,6 +603,7 @@
         document.getElementById('bt-result').innerHTML = '<div class="mini" style="color:var(--red)">失败：' + e + '</div>';
       });
     };
+    loadStrategyCatalog();
     // 档案列表（★筛选：类型下拉 + 关键词搜索）
     var archives = [], afCat = '全部', afKw = '';
     function catColor(c) {

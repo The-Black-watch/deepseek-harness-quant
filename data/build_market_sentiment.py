@@ -33,8 +33,9 @@ print(f"最新交易日 {last}，{len(day)} 只")
 
 # ── 1) 拥挤度（先算，温度要用）──
 hist_turns = df.groupby("date")["turn"].mean()
-pct_series = hist_turns.rolling(252).apply(lambda s: stats_pctile(s, s.iloc[-1]) if len(s) > 60 else np.nan) \
-    if False else None
+# ★清理：原为 `... stats_pctile(...) if False else None` 的死分支（stats_pctile 未定义），
+#   分位一律走下面的 pctile_of_last —— 保留空占位避免下游引用报错
+pct_series = None
 def pctile_of_last(series, win=252):
     s = series.dropna()
     if len(s) < 60: return None

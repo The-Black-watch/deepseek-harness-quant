@@ -131,13 +131,29 @@ def _q(sql, db, params=()):
 
 
 def _load_pool(stocks):
+    # ★修复：市值库月份硬编码 '2020-12'（该月缺失时直接空池）→ 退回库内最新可用月份
     rows = _q("SELECT code, circ_mv FROM hist_mv WHERE month='2020-12'", f"{CACHE}/hist_mv.db")
+    if not rows:
+        rows = _q("SELECT code, circ_mv FROM hist_mv "
+                  "WHERE month=(SELECT MAX(month) FROM hist_mv)", f"{CACHE}/hist_mv.db")
+    if not rows:
+        raise ValueError(f"{CACHE}/hist_mv.db 的 hist_mv 表为空——先跑 data/build_hist_mv.py 建市值库")
     top = sorted(rows, key=lambda r: -(r[1] or 0))[:stocks * 3]
     codes = [r[0] for r in top]
+    if not codes:
+        return []
     ph = ",".join("?" * len(codes))
+    # ★修复：有效交易日门槛原来硬写 1000 天（≈5 年）——数据窗口更短时（如演示数据约 2 年）
+    #   每一只都被判"数据不足"→ 空池 → 下游 compute_metrics 抛 KeyError: 'annual_return'。
+    #   改为按窗口内「有行情的交易日数」自适应（60%，下限 60 天，上限 1000 天）：
+    #   全量数据（≈1700 天）仍取满 1000 天门槛，行为不变；短窗口则按比例放宽。
+    dense = _q("SELECT COUNT(*) FROM (SELECT date FROM daily_bar "
+               "WHERE adjust='qfq' AND date>='2020-06-01' AND date<='2025-12-31' "
+               "GROUP BY date HAVING COUNT(*)>=100)", f"{CACHE}/bars.db")[0][0] or 0
+    need = min(1000, max(60, int(dense * 0.6)))
     ok = set(r[0] for r in _q(
         f"SELECT code FROM daily_bar WHERE code IN ({ph}) AND date>='2020-06-01' AND date<='2025-12-31' "
-        "GROUP BY code HAVING COUNT(*)>=1000", f"{CACHE}/bars.db", codes))
+        f"GROUP BY code HAVING COUNT(*)>={need}", f"{CACHE}/bars.db", codes))
     return [c for c in codes if c in ok][:stocks]
 
 
@@ -357,6 +373,13 @@ def run_backtest(strategy="tech3", topn=5, stocks=300, start="2021-01-01", end="
     t0 = time.time()
     panel = _get_panel(stocks, start, end)
     closes, opens, highs = panel["close"], panel["open"], panel["high"]
+    # ★修复：股票池为空时（数据窗口不足/市值库缺失）原来一路走到 compute_metrics
+    #   才抛 KeyError: 'annual_return'，看不出原因 → 前置为可执行的中文错误
+    if closes.empty or closes.shape[1] == 0:
+        raise ValueError(
+            f"回测股票池为空：{start}~{end} 窗口内没有满足条件（有效交易日 ≥ 门槛）的股票。"
+            f"检查：① hist_mv.db 市值库月份覆盖 ② bars.db 该窗口的完整交易日数"
+            f"（演示数据仅覆盖 2024-12 之后的全市场行情）")
     # ★动态化：外部策略评分分发（factor_list 声明式组合 / scorer 内置函数 / 内置策略）
     if meta.get("factor_list"):
         score = _compose_score(closes, meta["factor_list"])

@@ -2598,6 +2598,13 @@ def live_timing_dash() -> dict:
             and _now - _td_cache["ts"] < 60:
         return _td_cache["data"]
     out = {"ok": True, "schema_version": "1.0", "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    # ★动态化：L0 门控阈值随载荷下发（前端 decide.js 不再硬编码 40，与后端硬拦截同源）
+    try:
+        sys.path.insert(0, str(BASE))
+        from data.app_config import get as _cfg_get
+        out["gate"] = {"defensive_score_min": float(_cfg_get("risk.defensive_score_min", 40) or 40)}
+    except Exception:
+        out["gate"] = {"defensive_score_min": 40.0}
     try:
         # 1) 主数据：最新 timing_system_*.json（mtime 取最新）
         _fs = sorted(glob.glob(str(BASE / "output" / "timing_system_*.json")),

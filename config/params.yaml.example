@@ -141,6 +141,10 @@ risk:
   circuit_breaker_position: 0.30     # 熔断后保留仓位上限
   circuit_breaker_cooldown_days: 5   # 熔断冷静期（天）
 
+  # ---- L0 硬门控（2026-08-15 实盘归因：防御期 revalue/tech_sentiment 下跌日放大亏损）----
+  # 择时评分低于该值时，revalue / tech_sentiment 两类买入被后端硬拒绝（前端二次确认同源读值）
+  defensive_score_min: 40
+
   # ---- 仓位模型（第10/15课 Half-Kelly + Van Tharp，M4 落地）----
   position_model: "<your-config>"
   half_kelly:

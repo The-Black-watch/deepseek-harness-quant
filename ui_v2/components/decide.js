@@ -30,6 +30,8 @@
     if (TM) return;
     LW.api.get('/api/live/timing_dash').then(function (d) {
       TM = (d && d.timing) || {};
+      // ★动态化：L0 门控阈值随接口下发（config/params.yaml risk.defensive_score_min），不在前端写死
+      TM._gate_min = (d && d.gate && d.gate.defensive_score_min) != null ? d.gate.defensive_score_min : null;
     }).catch(function () {});
     // 降权标签：读 /api/live/validation（#225 类型降权）
     // ★#374 字段名/结构修复：降权数据在 diagnosis.by_type（list），非 batch_winrates/down_labels（dict）
@@ -76,7 +78,8 @@
     }
     // ★P2 L0 门控（2026-08-15 实盘归因：revalue/tech_sentiment 在下跌日放大亏损）：
     //   防御期（择时评分 <40）买入 revalue/tech_sentiment → 从严二次确认
-    if (action === 'buy' && otype && TM && TM.score != null && +TM.score < 40 &&
+    var _gateMin = (TM && TM._gate_min != null) ? +TM._gate_min : 40;   // ★动态化：阈值来自 /api/live/timing_dash 的 gate
+    if (action === 'buy' && otype && TM && TM.score != null && +TM.score < _gateMin &&
         (String(otype).indexOf('revalue') >= 0 || String(otype).indexOf('tech_sentiment') >= 0 || String(otype).indexOf('价值重估') >= 0 || String(otype).indexOf('短线情绪') >= 0)) {
       if (!confirmIf('当前择时 ' + TM.score + ' 分（防御期）——【' + otype + '】实盘 T+1 偏弱且下跌日放大亏损（批次归因 -1.65%~-2.18%）。仍要买入吗？（审批从严）')) {
         return Promise.resolve({ cancelled: true });

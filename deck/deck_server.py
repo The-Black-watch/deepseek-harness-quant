@@ -968,7 +968,11 @@ class Handler(BaseHTTPRequestHandler):
                 if _tf0:
                     _td0 = json.loads(Path(_tf0[-1]).read_text(encoding="utf-8"))
                     _tm_score = _td0.get("score")
-                if rec.get("action") == "buy" and _tm_score is not None and _tm_score < 40:
+                # ★配置化：门控阈值不再硬编码 40（与前端 decide.js 同源，读 config/risk.defensive_score_min）
+                sys.path.insert(0, str(BASE))
+                from data.app_config import get as _cfg_get
+                _gate_min = float(_cfg_get("risk.defensive_score_min", 40) or 40)
+                if rec.get("action") == "buy" and _tm_score is not None and _tm_score < _gate_min:
                     _gcode = str(rec["code"]).upper()
                     _otype = ""
                     _pf0 = sorted(_tg0.glob(str(LOGS / "pitch_v2*.json")), key=_os0.path.getmtime)
@@ -989,9 +993,11 @@ class Handler(BaseHTTPRequestHandler):
                     if _otype in ("revalue", "tech_sentiment"):
                         return self._send_json({
                             "ok": False,
-                            "error": (f"L0 门控拦截：防御期（择时 score={_tm_score:.0f}<40）下 "
-                                      f"{_otype} 禁止买入——实盘归因下跌日放大亏损（-1.65%~-2.18%），硬规则不放开"),
-                            "gate": {"defensive": True, "score": _tm_score, "otype": _otype}}, 403)
+                            "error": (f"L0 门控拦截：防御期（择时 score={_tm_score:.0f}<{_gate_min:.0f}）下 "
+                                      f"{_otype} 禁止买入——实盘归因下跌日放大亏损（-1.65%~-2.18%），硬规则不放开。"
+                                      f"阈值可在 config/params.yaml risk.defensive_score_min 调整"),
+                            "gate": {"defensive": True, "score": _tm_score, "otype": _otype,
+                                     "score_min": _gate_min}}, 403)
             except Exception:
                 pass
             # ★2026-08-11 百轮#36：决策留痕——记录审批时的市场环境档位（择时系统结论）
