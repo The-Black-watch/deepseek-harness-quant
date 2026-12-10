@@ -39,6 +39,7 @@ except Exception:
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 from data.fetcher_tushare import _pro, _call
 from data.cache import DailyCache
@@ -245,7 +246,7 @@ def main():
     # 幂等：bars 已覆盖该日 → 跳过（★#143 双库合并探测——主库写保护后增量库含新数据）
     # ★2026-08-12 协同修复：MAX(date) 只有 183 只占位也判"已有" → 加覆盖率门槛（<4000 只视为残缺需重拉）
     try:
-        con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect(str(BARS_DB), timeout=3)
         cur = con.execute("SELECT MAX(date) FROM daily_bar WHERE adjust='qfq'").fetchone()
         has = cur[0] if cur else None
         if has:

@@ -300,13 +300,21 @@
     var sm = document.getElementById('summary-box');
     var apiHealth = d.api_health || {};
     var apiKeys = Object.keys(apiHealth);
+    // ★2026-12-10 区分语义：state=missing（缺数据源，跑不了）vs 真滞后（该跑没跑）
     var staleApis = apiKeys.filter(function (k) {
       var a = apiHealth[k];
+      if (a.state === 'missing') return false;          // 单独统计，不计入"滞后"
       return a.stale === true || (a.stale == null && (a.online === false || (a.age_h != null && a.age_h > 24)));
     });
+    var missingApis = apiKeys.filter(function (k) { return apiHealth[k].state === 'missing'; });
+    var missingTip = missingApis.map(function (k) {
+      return k + '：未生成（需 ' + (apiHealth[k].needs || '未知数据源') + '）';
+    }).join('\n');
     var apiTxt = apiKeys.length
       ? '<span class="mini">数据源 ' + apiKeys.length + ' 项' +
-        (staleApis.length ? ' · <b style="color:var(--gold)">' + staleApis.length + ' 项滞后</b>' : ' · <b style="color:var(--green)">全部正常</b>') + '</span>'
+        (staleApis.length ? ' · <b style="color:var(--gold)">' + staleApis.length + ' 项滞后</b>' : '') +
+        (missingApis.length ? ' · <b style="color:var(--muted)" title="' + missingTip + '">' + missingApis.length + ' 项未生成（缺数据源）</b>' : '') +
+        (!staleApis.length && !missingApis.length ? ' · <b style="color:var(--green)">全部正常</b>' : '') + '</span>'
       : '';
     var sem = d.data_semantic || ('最新完整交易日 ' + dd);
     // 数据日语义色：盘前/盘中=蓝（实时），已更新=绿，滞后=金

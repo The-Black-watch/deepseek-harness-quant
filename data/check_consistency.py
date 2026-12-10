@@ -17,6 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 HOST = "http://127.0.0.1:8787"
 
@@ -152,7 +153,7 @@ def check() -> int:
     # 12) ★沪深300 基准（百轮#69）：portfolio_perf 基准数据可用
     try:
         import sqlite3
-        _con = sqlite3.connect("file:data/cache/bars.db?mode=ro&immutable=1", uri=True)
+        _con = ro_connect("data/cache/bars.db")
         _n_idx = _con.execute("SELECT COUNT(*) FROM daily_bar WHERE code='SH.000300'").fetchone()[0]
         _con.close()
     except Exception:

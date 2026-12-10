@@ -43,6 +43,7 @@ def _bars_version() -> float:
 BASE = Path(__file__).resolve().parent.parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 BARS_DB = r"data/cache/bars.db"
 TOP_N = 100          # 榜规模
@@ -64,7 +65,7 @@ def _ro(db):
         con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # 探活（触发真实读）
         return con
     except Exception:
-        return sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=5)
+        return ro_connect(str(db), timeout=5)
 
 
 def _latest(pattern, subdir="logs"):

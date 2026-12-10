@@ -15,6 +15,12 @@
 import argparse
 import json
 import os
+try:
+    from data.db import ro_connect
+except ModuleNotFoundError:      # 以脚本方式直接运行（python data/xxx.py / scripts/xxx.py）时补包根
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    from data.db import ro_connect
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -36,7 +42,7 @@ def resolve_db() -> Path:
 
 
 def load_rows(db: Path, adjust: str, end: str | None):
-    con = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=5)
+    con = ro_connect(str(db), timeout=5)
     try:
         sql = ("SELECT code, date, close, volume FROM daily_bar "
                "WHERE adjust=? AND close>0")
@@ -86,7 +92,7 @@ def build(db: Path, data_date: str | None, top_n: int, adjust: str) -> dict:
     ranked = sorted([r for r in stocks if r["chg20"] is not None],
                     key=lambda r: r["chg20"], reverse=True)
 
-    con = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=5)
+    con = ro_connect(str(db), timeout=5)
     try:
         sources = [r[0] for r in con.execute(
             "SELECT DISTINCT source FROM daily_bar WHERE adjust=?", (adjust,)).fetchall()]

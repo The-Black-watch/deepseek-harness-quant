@@ -40,14 +40,29 @@
       ps.in_tech_pitch ? '<span class="pv-badge pv-ot-tech_sentiment">短线</span>' : '',
       ps.in_forward_track ? '<span class="pv-badge pv-ot-pv_consensus">远期池</span>' : ''
     ].join('');
+    // ★2026-12-10：维度"无数据"不再显示成 0 分（会让人以为因子给 0 分），
+    //   而是标注"无数据（未计入评级）"——与后端 data_available 同源
+    var avail = d.data_available || {};
     var dimHtml = Object.keys(dims).map(function (k) {
       var v = dims[k];
+      var has = (avail[k] !== false);
       var s = (dsc[k] != null) ? +dsc[k] : (typeof v === 'object' && v.score != null) ? +v.score : 0;
       var note = dimNote(k);
+      if (!has) {
+        return '<div class="dim-row" style="opacity:.75"><div class="dim-top"><b>' + (DIM_CN[k] || k) + '</b>' +
+          '<span style="color:var(--muted);font-weight:500">无数据</span></div>' +
+          '<div class="dim-bar"><div class="dim-fill" style="width:0%"></div></div>' +
+          '<div class="mini" style="margin-top:3px;color:var(--muted)">' + esc(note || '数据源缺失') + ' · 未计入评级</div></div>';
+      }
       return '<div class="dim-row"><div class="dim-top"><b>' + (DIM_CN[k] || k) + '</b><span>' + Math.round(s) + ' 分</span></div>' +
         '<div class="dim-bar"><div class="dim-fill" style="width:' + Math.max(4, Math.min(100, s)) + '%"></div></div>' +
         (note ? '<div class="mini" style="margin-top:3px;color:var(--muted)">' + esc(note) + '</div>' : '') + '</div>';
     }).join('');
+    var gaps = d.data_gaps || [];
+    var gapHtml = gaps.length
+      ? '<div class="mini" style="margin-top:6px;color:#b45309">⚠ 本次评级未计入：' + esc(gaps.join('、')) +
+        '（数据源未接入，评级仅代表可用维度）</div>'
+      : '';
     var ov = document.createElement('div');
     ov.id = 'lw-search-ov';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto';
@@ -59,7 +74,7 @@
           '<button onclick="document.getElementById(\'lw-search-ov\').remove()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#6b7280">×</button></div>' +
         '<div style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
           '<span class="pv-badge" style="font-weight:700;color:#ffffff;background:' + gradeCls + '">评级 ' + esc(r.grade) + ' · ' + f(r.label) + ' ' + f(r.score) + ' 分</span>' +
-          poolBadges + '</div>' +
+          poolBadges + '</div>' + gapHtml +
         (d.conclusion ? '<div class="pv-origin" style="margin-top:10px"><div class="pv-origin-t">综合结论</div>' + esc(d.conclusion) + '</div>' : '') +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">' +
           '<div class="v2-card" style="margin-top:0;padding:14px"><h2 style="font-size:13px">信号</h2>' +

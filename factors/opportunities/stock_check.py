@@ -26,6 +26,7 @@ import json
 import os
 import sqlite3
 import sys
+from data.db import ro_connect
 import time
 from datetime import datetime
 from pathlib import Path
@@ -46,7 +47,7 @@ TYPE_CN = {
 
 def _ro_conn(db: str):
     """★immutable 只读连接（2026-08-10：普通 connect 因大文件+锁等待要 20s，只读场景用这个秒开）"""
-    return sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=3)
+    return ro_connect(db, timeout=3)
 
 _valuation_cache = {"ts": 0, "data": None}
 
@@ -180,7 +181,7 @@ def _growth_metrics(code: str):
     """成长维度（finance_ts 最新财报）：净利同比 + ROE + 净资产增速"""
     try:
         import sqlite3 as sq
-        con = sq.connect(f"file:{BARS_DB.rsplit('/', 1)[0]}/finance_ts.db?mode=ro&immutable=1"
+        con = ro_connect(str(BARS_DB.rsplit("/", 1)[0]) + "/finance_ts.db"
                          if "/" in BARS_DB else
                          "file:data/cache/finance_ts.db?mode=ro&immutable=1",
                          uri=True, timeout=3)
@@ -265,8 +266,8 @@ def check(code6: str) -> dict:
             if cand in basic.index:
                 full_code = cand
                 row = basic.loc[cand]
-                name = str(row.get("name", code6))
-                industry = str(row.get("industry", ""))
+                name = str(row.get("name", code6)) or code6
+                industry = str(row.get("industry", "") or "")
                 break
     except Exception:
         pass
@@ -470,19 +471,45 @@ def check(code6: str) -> dict:
         pass
     risk_score = max(-30, min(30, risk_score))
 
-    # ---------- 交叉综合 ----------
-    total = opp_score + risk_score + tech_score + val_score
-    total = max(0, min(100, round(total)))
-    if total >= 80:
-        grade, label = "A", "重点关注"
-    elif total >= 70:
-        grade, label = "B", "关注"
-    elif total >= 60:
-        grade, label = "C", "中性"
-    elif total >= 50:
-        grade, label = "D", "谨慎"
+    # ---------- 交叉综合（★2026-12-10 修复：缺数据不得判"回避"）----------
+    # 旧实现 = 四维直接相加再按 80/70/60/50 绝对分档：估值(finance.db)、风控(finance_quality.db)
+    # 两个数据源只要缺失就恒为 0 分 → 四维 100 分的分母永远凑不满 → 好公司也一律 E「回避」
+    # （实测：突破类全市场第 1 名的罗莱生活被判 E/42 分）。改为：
+    #   ① 先判定每维数据是否可用（可用 = 数据源存在且取到值，"机会未命中"也算可用数据）
+    #   ② 只在**可用维度**上做满分归一化（分母 = 可用维度满分之和）
+    #   ③ 可用维度 < 2 → 评级 N/A「数据不足」，不硬给结论
+    _maxes = {"opportunity": 40, "risk": 30, "tech": 15, "valuation": 15}
+    _scores = {"opportunity": opp_score, "risk": risk_score,
+               "tech": tech_score, "valuation": val_score}
+    _avail = {
+        "opportunity": bool(pool and isinstance(pool.get("opportunities"), list)),
+        "risk": bool((risk_dim.get("level") and risk_dim.get("level") != "NO_DATA")
+                     or risk_dim.get("beneish")),
+        "tech": (tech or {}).get("last") is not None,
+        "valuation": any(val_dim.get(k) is not None for k in ("pb", "pe", "roe")),
+    }
+    _used = [k for k in _maxes if _avail[k]]
+    _gap_cn = {"opportunity": "机会池", "risk": "风控(质量/Beneish)",
+               "tech": "技术面", "valuation": "估值(PE/PB/ROE)"}
+    data_gaps = [_gap_cn[k] for k in _maxes if not _avail[k]]
+    if len(_used) >= 2:
+        _denom = sum(_maxes[k] for k in _used)
+        _obs = sum(_scores[k] for k in _used)
+        total = max(0, min(100, round(100.0 * _obs / _denom)))
+        if total >= 80:
+            grade, label = "A", "重点关注"
+        elif total >= 70:
+            grade, label = "B", "关注"
+        elif total >= 60:
+            grade, label = "C", "中性"
+        elif total >= 50:
+            grade, label = "D", "谨慎"
+        else:
+            grade, label = "E", "回避"
+        if data_gaps:                      # 有维度缺失 → 评级打折说明，不让用户误以为是全维结论
+            label = label + "（数据不全）"
     else:
-        grade, label = "E", "回避"
+        total, grade, label = None, "N/A", "数据不足，无法评级"
 
     # 结论
     parts = []
@@ -507,7 +534,12 @@ def check(code6: str) -> dict:
         parts.append("估值有安全垫")
     elif val_score <= -5:
         parts.append("估值偏高")
-    conclusion = "；".join(parts) + f"。综合评级：{label}（{total} 分）"
+    conclusion = "；".join(parts)
+    if total is None:
+        conclusion += f"。综合评级：{label}（缺：{'、'.join(data_gaps) or '数据源'}）"
+    else:
+        conclusion += f"。综合评级：{label}（{total} 分"
+        conclusion += f"，缺 {'、'.join(data_gaps)} 未计入）" if data_gaps else "）"
 
     # ---------- 池状态 + 止损 ----------
     pitch = None
@@ -608,6 +640,8 @@ def check(code6: str) -> dict:
         },
         "dim_scores": {"opportunity": opp_score, "risk": risk_score,
                        "tech": tech_score, "valuation": val_score},
+        # ★2026-12-10：哪些维度"缺数据"（未计入评分）、哪些维度参与了归一化
+        "data_available": _avail, "data_gaps": data_gaps, "scored_dims": _used,
         "pool_status": {
             "in_opp_pool": bool(opp), "in_pitch": bool(pitch), "in_tech_pitch": bool(tech_entries),
             "in_forward_track": bool(track_entries),

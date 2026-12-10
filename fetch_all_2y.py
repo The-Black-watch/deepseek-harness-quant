@@ -181,16 +181,24 @@ def main():
 
     def work(item):
         code, name = item
-        df, err = fetch_one(code, name, args.start, args.end)
-        if df is None or df.empty:
-            return code, name, 0, err
-        n = cache.put_daily_batch(df, adjust="qfq", source="sina")
-        return code, name, n, None
+        try:
+            df, err = fetch_one(code, name, args.start, args.end)
+            if df is None or df.empty:
+                return code, name, 0, err or "empty"
+            n = cache.put_daily_batch(df, adjust="qfq", source="sina")
+            return code, name, n, None
+        except Exception as _e:
+            # ★2026-12-10：单只失败（写锁/网络/格式）不能炸掉整个抓取循环——
+            #   原实现异常会冒到 fut.result() 直接把 as_completed 循环打断，整批 5000 只白跑
+            return code, name, 0, f"{type(_e).__name__}: {str(_e)[:80]}"
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         futs = {ex.submit(work, it): it for it in todo}
         for i, fut in enumerate(as_completed(futs), 1):
-            code, name, n, err = fut.result()
+            try:
+                code, name, n, err = fut.result()
+            except Exception as _e:      # 兜底：work 内部已 try，这里再护一层
+                code, name, n, err = "?", "?", 0, f"{type(_e).__name__}: {str(_e)[:60]}"
             with LOCK:
                 if err:
                     fail += 1

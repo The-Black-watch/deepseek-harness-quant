@@ -33,6 +33,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent.parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 BARS_DB = r"data/cache/bars.db"
 OUT_DIR = BASE / "output"
@@ -48,7 +49,7 @@ def _f(v):
 
 
 def _bars_conn():
-    return sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    return ro_connect(str(BARS_DB), timeout=3)
 
 
 # ★2026-08-12 #135：双库合并探测（#102 教训复发点修复）
@@ -73,7 +74,7 @@ def _merged_max_date() -> str:
         from pathlib import Path as _P
         for _p in sorted(_P(BARS_DB).parent.glob("bars_incr_*.db"))[-3:]:
             try:
-                conns.append(sqlite3.connect(f"file:{_p}?mode=ro&immutable=1", uri=True, timeout=3))
+                conns.append(ro_connect(str(_p), timeout=3))
             except Exception:
                 pass
     except Exception:
@@ -189,8 +190,7 @@ def macro_score() -> dict:
         # ★#105 真实宏观库修正（macro.db immutable）
         try:
             import sqlite3 as _sq
-            _con = _sq.connect("file:data/cache/macro.db?mode=ro&immutable=1",
-                               uri=True, timeout=3)
+            _con = ro_connect("data/cache/macro.db", timeout=3)
             # 社融趋势（近3月均 vs 近6月均；1 月季节性冲高用 6 月整体基准平滑）
             _sf = [r[0] for r in _con.execute(
                 "SELECT sf_increment FROM social_finance ORDER BY month DESC LIMIT 6").fetchall()]

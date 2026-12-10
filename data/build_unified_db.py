@@ -18,6 +18,12 @@ import os
 import re
 import sqlite3
 import sys
+try:
+    from data.db import ro_connect
+except ModuleNotFoundError:      # 以脚本方式直接运行（python data/xxx.py / scripts/xxx.py）时补包根
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    from data.db import ro_connect
 from datetime import datetime
 from pathlib import Path
 
@@ -125,7 +131,7 @@ def build_macro_series(con):
         if not p.exists():
             continue
         try:
-            src = sqlite3.connect(f"file:{p}?mode=ro&immutable=1", uri=True)
+            src = ro_connect(str(p))
             for series, col in series_map.items():
                 for row in src.execute(f"SELECT {col} FROM {tbl}").fetchall():
                     if row[0] is not None:
@@ -167,7 +173,7 @@ def build_event_series(con):
         if not p.exists():
             continue
         try:
-            src = sqlite3.connect(f"file:{p}?mode=ro&immutable=1", uri=True)
+            src = ro_connect(str(p))
             tbs = [r[0] for r in src.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
             total = 0
@@ -242,7 +248,7 @@ def build_dual_source(con):
         if not p.exists():
             continue
         try:
-            src = sqlite3.connect(f"file:{p}?mode=ro&immutable=1", uri=True)
+            src = ro_connect(str(p))
             cnt = src.execute(f"SELECT COUNT(*) FROM [{tbl}]").fetchone()[0]
             mx = None
             if date_col:
@@ -273,7 +279,7 @@ def main():
     for tbl, ddl in _FP_COLS.items():
         con.execute(f"CREATE TABLE IF NOT EXISTS {tbl} ({ddl})")
     if OLD_FP.exists():
-        old = sqlite3.connect(f"file:{OLD_FP}?mode=ro&immutable=1", uri=True)
+        old = ro_connect(str(OLD_FP))
         for tbl in ("factor_pitch", "factor_agg"):
             cols = [r[1] for r in old.execute(f"PRAGMA table_info({tbl})").fetchall()]
             if not cols:

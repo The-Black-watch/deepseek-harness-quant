@@ -35,6 +35,7 @@ warnings.filterwarnings("ignore")
 
 BASE = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 import numpy as np
 import pandas as pd
@@ -154,18 +155,27 @@ def load_panel(end: str = None, days: int = 300):
     #   每库等锁 5-20s → load_panel 10min+ 无输出）。增量语义：最新库已含全部增量，3 个兜底足够。
     inc_files = sorted(_CD.glob("bars_incr_*.db"))[-3:]
     dbs = [BARS_DB] + [str(p) for p in inc_files]
+    errs = []
     for db in dbs:
+        if not _P(db).exists():
+            continue
         try:
-            uri = f"{_P(db).resolve().as_uri()}?mode=ro&immutable=1"   # immutable 免等锁（0.01s vs 20s）
-            con = sqlite3.connect(uri, uri=True, timeout=3)
+            # ★2026-12-10：原为 immutable=1 + 静默 continue——数据更新正在写库时会读到半成品
+            #   镜像（malformed）→ 两个库都被跳过 → 面板空 → 扫描报"行情面板为空"。
+            #   改用 ro_connect（写锁排队 + immutable 兜底），并把失败原因带出来。
+            from data.db import ro_connect
+            con = ro_connect(str(_P(db).resolve()), timeout=20)
             r2 = con.execute(
                 "SELECT code, date, close, volume FROM daily_bar WHERE adjust='qfq' "
-                "AND code NOT LIKE 'sh.%' AND code NOT LIKE 'sz.%' AND date >= '2020-01-01'",
+                "AND code NOT LIKE 'SH.%' AND code NOT LIKE 'SZ.%' AND date >= '2020-01-01'",
                 ()).fetchall()
             con.close()
             rows.extend(r2)
-        except Exception:
+        except Exception as e:
+            errs.append(f"{_P(db).name}: {type(e).__name__}: {str(e)[:60]}")
             continue
+    if errs:
+        print("  [load_panel] 部分库读取失败（已跳过）：" + "; ".join(errs[:3]))
     if not rows:
         return None, None
     df = pd.DataFrame(rows, columns=["code", "date", "close", "volume"])
@@ -254,7 +264,7 @@ def load_st_codes() -> set:
     ★2026-08-12 #136 修复：① 普通连接改 immutable 只读（防等锁）② is_st 异常检测+回溯——
     08-11 Tushare 增量写入丢 is_st 列（当天仅 4 只 vs 正常 ~200 只）→ ST 过滤静默失效；
     若最新日 is_st=1 数量 <50（异常），回溯最近 10 个交易日取第一个正常日（≥50）名单"""
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     try:
         # 双库合并探测最新交易日（#135 原则，复用 cache.py 已实现）
         try:
@@ -877,7 +887,7 @@ def _big_caps() -> set:
     out = set()
     try:
         import sqlite3 as _sq
-        con = _sq.connect("file:data/cache/hist_mv.db?mode=ro&immutable=1", uri=True)
+        con = ro_connect("data/cache/hist_mv.db")
         m = con.execute("SELECT MAX(month) FROM hist_mv").fetchone()[0]
         vals = sorted(r[0] for r in con.execute(
             "SELECT circ_mv FROM hist_mv WHERE month=?", (m,)).fetchall())

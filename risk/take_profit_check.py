@@ -31,6 +31,7 @@ import pandas as pd
 
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 BARS_DB = r"data/cache/bars.db"
 PORTFOLIO = BASE / "logs" / "portfolio.json"
@@ -54,7 +55,7 @@ DEFAULT_TP = {"target_pct": 0.50, "pullback_pct": 0.08, "time_weeks": 10, "note"
 
 def _latest_bars(code: str, n: int = 120) -> pd.DataFrame:
     """qfq 日线最近 n 根：date/open/high/low/close（bars.db immutable 只读秒开）"""
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     try:
         df = pd.read_sql_query(
             "SELECT date, open, high, low, close FROM daily_bar "
@@ -98,7 +99,7 @@ def _stock_name(code: str) -> str:
     global _stock_name_cache
     if _stock_name_cache is None:
         try:
-            _bc = sqlite3.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True, timeout=3)
+            _bc = ro_connect("data/cache/stock_basic.db", timeout=3)
             _stock_name_cache = dict(_bc.execute("SELECT code, name FROM stock_basic").fetchall())
             _bc.close()
         except Exception:

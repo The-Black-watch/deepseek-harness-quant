@@ -37,6 +37,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent.parent   # factors/opportunities/ → deepseek-harness-quant
 sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 BARS_DB = Path(r"data/cache/bars.db")
 FWD_HORIZONS = (1, 5, 20, 60)
@@ -88,7 +89,7 @@ def append_pitch(pitch_file) -> dict:
         from data.cache import DailyCache as _DC
         _mx = _DC().latest_trade_date()
         if not _mx:
-            con0 = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+            con0 = ro_connect(str(BARS_DB), timeout=3)
             _mx = con0.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
             con0.close()
         if _mx and entry_date > _mx:   # pool_date 虚标未来（如 08-10 > 08-07）→ 用最近交易日
@@ -96,7 +97,7 @@ def append_pitch(pitch_file) -> dict:
     except Exception:
         pass
     # 入池日收盘（bars.db，immutable 只读连接秒开）
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     # ★2026-08-11 问题 5：跨日重复累积（同 code 多条）→ 按 code 唯一去重，保留最早入池条目
     existing_codes = {e["code"] for e in pool["entries"]}
     added = 0
@@ -203,16 +204,14 @@ def update_fwd() -> dict:
     # 主库 + 最近 3 个增量库（immutable）
     conns = []
     try:
-        conns.append(("main", sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1",
-                                              uri=True, timeout=3)))
+        conns.append(("main", ro_connect(str(BARS_DB), timeout=3)))
     except Exception:
         pass
     try:
         from data.cache import CACHE_DIR
         for _p in sorted(CACHE_DIR.glob("bars_incr_*.db"))[-3:]:
             try:
-                conns.append((_p.name, sqlite3.connect(f"file:{_p.as_posix()}?mode=ro&immutable=1",
-                                                       uri=True, timeout=3)))
+                conns.append((_p.name, ro_connect(str(_p.as_posix()), timeout=3)))
             except Exception:
                 continue
     except Exception:
@@ -363,7 +362,7 @@ def append_machine_top01(n_top: int = 5) -> dict:
     # ★2026-08-13 #321：机器池股票来自 ext_hits 共识（不在 pitch_v2）→ name 从全市场名表补
     _basic_names = {}
     try:
-        _bc = sqlite3.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True, timeout=3)
+        _bc = ro_connect("data/cache/stock_basic.db", timeout=3)
         _basic_names = dict(_bc.execute("SELECT code, name FROM stock_basic").fetchall())
         _bc.close()
     except Exception:
@@ -397,7 +396,7 @@ def append_machine_top01(n_top: int = 5) -> dict:
         _MATRIX = _load_stop_matrix()
     except Exception:
         _MATRIX = {}
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     existing = {e["code"] for e in pool["entries"]}
     added = 0
     for code in codes:
@@ -475,7 +474,7 @@ def append_human_select() -> dict:
     if not decisions:
         print("人工池: 无人工 buy 记录")
         return pool
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     existing = {e["code"] for e in pool["entries"]}
     added = 0
     for r in decisions:
@@ -546,13 +545,12 @@ def append_niu_select(persona: str, picks: list, date: str = "",
     # 名称补全（stock_basic）
     _basic_names = {}
     try:
-        _bc = sqlite3.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1",
-                              uri=True, timeout=3)
+        _bc = ro_connect("data/cache/stock_basic.db", timeout=3)
         _basic_names = dict(_bc.execute("SELECT code, name FROM stock_basic").fetchall())
         _bc.close()
     except Exception:
         pass
-    con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+    con = ro_connect(str(BARS_DB), timeout=3)
     added = rechecked = 0
     for pk in picks:
         code = str(pk.get("code") or "").strip()

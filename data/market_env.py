@@ -9,6 +9,7 @@ import glob
 import json
 import os
 import sys
+from data.db import ro_connect
 import time
 from datetime import datetime
 from pathlib import Path
@@ -43,7 +44,7 @@ def build(force: bool = False) -> dict:
         from factors.opportunities import scan as S
         import sqlite3
         # ★#143 immutable 只读（原普通连接在写保护下等锁 20s）
-        con = sqlite3.connect(f"file:{S.BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect(S.BARS_DB, timeout=3)
         d = con.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
         con.close()
         # ★双库合并探测（与全系统一致）

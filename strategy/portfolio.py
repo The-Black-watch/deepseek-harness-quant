@@ -23,6 +23,7 @@ Deck 显示当前持仓 + 卖出操作；模拟盘实时段联动（sim_tracks �
 import argparse
 import json
 import sys
+from data.db import ro_connect
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -58,8 +59,7 @@ def _entry_price_of(code: str, date: str):
     审批买入价自动补——持仓有 entry_price 才能算收益/盈亏/收益率"""
     try:
         import sqlite3
-        con = sqlite3.connect("file:data/cache/bars.db?mode=ro&immutable=1",
-                              uri=True, timeout=3)
+        con = ro_connect("data/cache/bars.db", timeout=3)
         row = con.execute(
             "SELECT close FROM daily_bar WHERE code=? AND date=? ORDER BY adjust DESC LIMIT 1",
             (code, date)).fetchone()
@@ -111,7 +111,7 @@ def _load_latest_trade_date() -> str | None:
             if not _db.exists():
                 continue
             try:
-                with _sq.connect(f"file:{_db.as_posix()}?mode=ro&immutable=1", uri=True, timeout=3) as _c:
+                with ro_connect(str(_db), timeout=5) as _c:
                     _d = _c.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
                     if _d:
                         dates.append(_d)
@@ -189,7 +189,7 @@ def _name_of(code: str):
     """★#321 股票名兜底：从 stock_basic.db（全市场名表 5542 只，code→name）查；找不到返回 None"""
     try:
         import sqlite3
-        con = sqlite3.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect("data/cache/stock_basic.db", timeout=3)
         try:
             row = con.execute("SELECT name FROM stock_basic WHERE code=?", (code,)).fetchone()
             return row[0] if row else None

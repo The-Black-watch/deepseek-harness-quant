@@ -18,6 +18,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+from data.db import ro_connect
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -101,7 +102,7 @@ def check_deck() -> dict:
 def check_db() -> dict:
     out = {}
     try:
-        con = sqlite3.connect(f"file:{BARS_DB}?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect(BARS_DB, timeout=3)
         out["bars_latest"] = con.execute(
             "SELECT MAX(date) FROM daily_bar WHERE adjust='qfq'").fetchone()[0]
         out["n_inc_db"] = len(glob.glob(r"data/cache/bars_incr_*.db"))

@@ -415,3 +415,99 @@ def live_holdings():
 修法（`data/rank_live.py::_ro`）：优先普通只读连接（`mode=ro` + `query_only` + 探活查询，
 `timeout=15` 容忍短暂写锁），打不开才退回 `immutable=1`。修复前 3 次请求全部 500，
 修复后连续 3 次 200（1.06s）。
+
+---
+
+# 第五轮：用户实测问题修复（搜索无数据 / 数据未更新 / 6 项滞后）
+
+## 一、股票搜索"结果不对、没有数据"
+
+**现象**：搜任意股票，四维里估值/风控全是空，综合评级一律 **E「回避」**（罗莱生活当天是突破类全市场第 1 名，也判回避）。
+
+**根因**：`factors/opportunities/stock_check.py` 的评级是 `四维相加 → 80/70/60/50 绝对分档`。
+但 `finance.db` / `finance_quality.db` 在本环境是 0 字节（无 Tushare 财报），
+估值(15分)、风控(30分)两维**恒为 0**，分母 100 永远凑不满 → 再好的票也掉到 E 档。
+
+**修法**（可用维度归一化 + 缺数据显式标注）：
+1. 先判每维「数据是否可用」（机会池可读 / 风控有质量或 Beneish / 技术有均线 / 估值有 PE·PB·ROE）
+2. 只在**可用维度**上归一化：`分 = 100 × 观测分 / 可用维度满分之和`
+3. 可用维度 < 2 → 评级 `N/A`「数据不足，无法评级」，不硬给结论
+4. 有维度缺失 → label 加「（数据不全）」，并返回 `data_gaps` 让前端说明缺什么
+
+前端 `ui_v2/components/search.js` 同步：缺数据的维度不再显示「0 分」，改为
+「无数据」+「未计入评级」，顶部加一行「⚠ 本次评级未计入：风控(质量/Beneish)、估值(PE/PB/ROE)」。
+
+实测（2026-12-10 数据）：
+```
+002268 电科网安（当日突破类 #1） → D/E 49 分「回避（数据不全）」
+       可用维度 opportunity/tech，缺 风控、估值
+```
+
+## 二、今天的数据没有更新
+
+**排查**：
+- `bars.db` 最新只到 2026-12-09；今日（12-10）无数据
+- `baostock` → **黑名单用户**（`10001011`），`akshare.stock_zh_a_hist`（东财）→ 502
+- 只有新浪逐股接口（`stock_zh_a_daily`，`fetch_all_2y.py` 用的）可用，
+  但**一只一请求**，5000+ 只需 30 分钟~3 小时，且被并发写锁/限流打断
+
+**修法**：新增 `data/fetch_today_bulk.py` —— 走新浪**批量行情接口**
+（`hq.sinajs.cn/list=`，一次 400 只），7 次请求覆盖全市场：
+
+```
+[1/3] 股票列表 5582 只（每批 400）
+[2/3] 快照日期 2026-12-10（5221 只有成交）
+[3/3] 写入 bars.db（adjust=qfq / source=sina_bulk）… 写入 5221 行，用时 50.6s
+```
+
+口径说明：前复权的最新一根 = 原始价，故当日开/高/低/收按 `qfq` 写入正确；
+新浪快照无流通股本 → `turn` 留空（不伪造），次日补拉即恢复。
+
+数据入库后重跑：机会扫描（6 条机会）、择时（52.6 分 / 2026-12-10）、榜单（5004 只）、
+每日信号（决策池 6 只），门户「数据日」已显示 **2026-12-10 · 今日数据已更新**。
+
+## 三、`6 项滞后` —— 2 项是误报，4 项是真缺数据源
+
+| 项 | 真因 | 处置 |
+|---|---|---|
+| `pitch_v2` | 健康检查 glob 写的是 `pitch_v2_*.json`，实际产出是固定名 `pitch_v2.json` → **永久误报** | glob 改 `pitch_v2*.json` |
+| `signal` | **`report/daily_signal.py` 源码缺失**，`dev_auto` 每轮调它都静默失败 | 新写 `report/daily_signal.py`（决策池 + 仓位闸门 + 现金比例，与 L2 卡片同源） |
+| `pool_layers` | 依赖 `finance.db:finance_report`（无 Tushare 财报） | 标注「未生成·缺数据源」 |
+| `sim_tracks` | 同上 | 同上 |
+| `beneish` | 依赖 Tushare 历史财报包 parquet | 同上 |
+| `factor_pool` | 产出脚本 `report/factor_pool_backtest.py` 不存在 | 同上 |
+
+健康面板改为**区分两种语义**（`deck/system_live._api_health` 返回 `state=missing` + `needs`）：
+
+```
+滞后: 无
+未生成(缺数据源): ['beneish', 'sim_tracks', 'factor_pool', 'pool_layers']
+```
+门户显示「N 项未生成（缺数据源）」，悬停给出具体依赖，不再笼统报「滞后」。
+
+## 四、顺带修掉的并发读库事故（这才是"偶发 500"的真凶）
+
+排查中发现大量 `sqlite3.connect("...?mode=ro&immutable=1")`：
+`immutable=1` 声明"文件不会变"，于是 sqlite 跳过锁与校验；但数据更新（抓取/增量）正在提交时
+文件是半成品 → 读取方报 `database disk image is malformed` → 调用方大多 `except: continue`
+**静默跳过** → 表现为「数据日空白」「rank 500」「扫描报行情面板为空」。
+
+修法：
+1. 新增 `data/db.py::ro_connect()` —— 普通只读连接（`query_only` + 探活 + 写锁排队）优先，
+   失败再退回 `immutable=1`；busy/locked 退避重试
+2. **全仓 50 处**读取点统一改用它（含 `data/cache.py` 唯一读取入口、`scan.load_panel`、
+   `rank_live`、`live_api`、`system_live`、`timing_system`、`pitch_track` …）
+3. `data/cache.py` 写连接加 `busy_timeout=60000`；`fetch_all_2y.py` 单只失败不再炸整批
+4. 修掉 `strategy/ranking_v2.py` 的 **D 盘硬编码绝对路径**（`D:/劳威派量化数据/cache/bars.db`
+   → 开源检出直接报"unable to open database file"，三层池/精选排名全挂）
+5. 修掉若干"直接以脚本运行"时的 `ModuleNotFoundError: data`（守卫导入 / 补 sys.path）
+
+## 五、回归
+
+| 项 | 结果 |
+|---|---|
+| GET 冒烟 127 项 | 通过 **113**（+1：`/api/signal` 复活）/ 数据缺失降级 3 / 遗留 404 6 |
+| POST 写接口 | 32/32 |
+| 页面 | 12 页全 200，脚本 0 报错 |
+| 数据日 | 2026-12-09 → **2026-12-10（今日数据已更新）** |
+| 健康面板 | 滞后 0 项；4 项未生成且标注依赖 |

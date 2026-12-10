@@ -15,6 +15,12 @@
 用法：python data/subj_quant_stats.py
 """
 import sqlite3
+try:
+    from data.db import ro_connect
+except ModuleNotFoundError:      # 以脚本方式直接运行（python data/xxx.py / scripts/xxx.py）时补包根
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    from data.db import ro_connect
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -64,7 +70,7 @@ def _load_daily_close():
     """全市场日线收盘透视（qfq），缓存 parquet 加速"""
     if DAILY_PIVOT.exists():
         return pd.read_parquet(DAILY_PIVOT)
-    con = sqlite3.connect(f"file:{CACHE / 'bars.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "bars.db"))
     df = pd.read_sql("SELECT date, code, close FROM daily_bar WHERE adjust='qfq' AND close>0", con)
     con.close()
     p = df.pivot_table(index="date", columns="code", values="close").sort_index()
@@ -80,7 +86,7 @@ def _load_hs300():
         d = pd.read_parquet(HS300_PARQUET)["close"]
         d.index = pd.to_datetime(d.index)
         return d.sort_index()
-    con = sqlite3.connect(f"file:{CACHE / 'bars.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "bars.db"))
     rows = con.execute("SELECT date, close FROM daily_bar WHERE code='SH.000300' AND adjust='none' ORDER BY date").fetchall()
     con.close()
     return pd.Series({pd.Timestamp(r[0]): float(r[1]) for r in rows}).sort_index()
@@ -115,10 +121,10 @@ def _fwd_excess(daily, hs300, events, sector_map=None, horizon=HORIZON):
 
 def _events_finance(daily):
     """业绩类事件（用财报公告日 ann_date + 单季净利同比）"""
-    con = sqlite3.connect(f"file:{CACHE / 'finance.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "finance.db"))
     fr = pd.read_sql("SELECT code, period, sq_net_profit, sq_net_yoy FROM finance_report", con)
     con.close()
-    con = sqlite3.connect(f"file:{CACHE / 'finance_ts.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "finance_ts.db"))
     fs = pd.read_sql("SELECT code, end_date, ann_date FROM financials_ts", con)
     con.close()
 
@@ -154,10 +160,10 @@ def _events_finance(daily):
 
 def _events_break_net(daily):
     """破净：流通市值 < 净资产（PB<1 近似，月度事件）"""
-    con = sqlite3.connect(f"file:{CACHE / 'hist_mv.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "hist_mv.db"))
     mv = pd.read_sql("SELECT month, code, circ_mv FROM hist_mv", con)
     con.close()
-    con = sqlite3.connect(f"file:{CACHE / 'finance_ts.db'}?mode=ro&immutable=1", uri=True)
+    con = ro_connect(str(CACHE / "finance_ts.db"))
     fs = pd.read_sql("SELECT code, end_date, total_hldr_eqy_exc_min_int FROM financials_ts", con)
     con.close()
 

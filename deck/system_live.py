@@ -9,6 +9,12 @@
   5. deck: 自身状态
 """
 import json
+try:
+    from data.db import ro_connect
+except ModuleNotFoundError:      # 以脚本方式直接运行（python data/xxx.py / scripts/xxx.py）时补包根
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+    from data.db import ro_connect
 import re
 import socket
 import subprocess
@@ -44,8 +50,7 @@ def _probe_one(name, path):
     t0 = time.time()
     try:
         # ★2026-08-10：mode=ro&immutable=1 → 只读快照连接，不等写锁（库被占用也能即时探测）
-        uri = f"file:{path}?mode=ro&immutable=1"
-        con = sqlite3.connect(uri, uri=True, timeout=0.2)
+        con = ro_connect(path, timeout=0.5)   # ★写入冲突容错（原 immutable=1 会读到半成品镜像）
         tabs = con.execute(
             "SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         tname = tabs[0][0] if tabs else "?"
@@ -124,7 +129,9 @@ def _api_health() -> dict:
     高频源用 24-48h）——前端按 stale_h 判断"滞后"，不再一刀切 24h 误报低频源"""
     import glob
     checks = {
-        "pitch_v2": ("logs/pitch_v2_*.json", 48),
+        # ★修复：pitch_v2 产出是**固定名** logs/pitch_v2.json（不是带时间戳），
+        #   原 glob "pitch_v2_*.json" 永远匹配不到 → 面板长期误报"pitch_v2 滞后"
+        "pitch_v2": ("logs/pitch_v2*.json", 48),
         "opp_pool": ("logs/opp_pool_*.json", 48),
         "beneish": ("logs/beneish_report*.json", 24 * 7),      # 月度报告，7 天内都新鲜
         "sim_tracks": ("logs/sim_tracks*.json", 24 * 7),        # 样本跟踪低频
@@ -135,6 +142,15 @@ def _api_health() -> dict:
         "audit": ("report/data_audit_report_*.json", 72),       # ★F2：时间戳文件名 glob
         "factor_pool": ("report/factor_pool_report.json", 72),
         "pool_layers": ("output/pool_layers_*.json", 48),       # ★#351 时间戳文件
+    }
+    # ★2026-12-10：区分「该跑没跑（滞后）」和「跑不了（缺数据源）」——原来一律显示"滞后"，
+    #   用户无法判断是自己没更新还是环境缺数据（实测：缺 Tushare 财报时 4 项永久显示滞后）
+    needs = {
+        "beneish": "Tushare 历史财报包（income/balancesheet/cashflow parquet）",
+        "sim_tracks": "finance.db:finance_report（Tushare 财报）",
+        "pool_layers": "finance.db:finance_report（Tushare 财报）",
+        "factor_pool": "report/factor_pool_backtest.py（回测归档产出）",
+        "signal": "logs/pitch_v2*.json + logs/tech_pitch_*.json（先跑 scan/pitch）",
     }
     out = {}
     for name, (pat, stale_h) in checks.items():
@@ -147,10 +163,16 @@ def _api_health() -> dict:
             p = Path(full)
             ok = p.exists()
             age = time.time() - p.stat().st_mtime if ok else None
-        out[name] = {"online": ok,
-                     "age_h": round(age / 3600, 1) if age is not None else None,
-                     "stale_h": stale_h,
-                     "stale": (not ok) or (age is not None and age > stale_h * 3600)}
+        item = {"online": ok,
+                "age_h": round(age / 3600, 1) if age is not None else None,
+                "stale_h": stale_h,
+                "stale": (not ok) or (age is not None and age > stale_h * 3600)}
+        if needs.get(name):
+            item["needs"] = needs[name]
+            # 未生成 + 依赖已知 → 标记 missing（前端显示"未生成·缺X"，不说"滞后"）
+            if not ok:
+                item["state"] = "missing"
+        out[name] = item
     return out
 
 

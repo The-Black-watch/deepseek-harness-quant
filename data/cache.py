@@ -115,11 +115,21 @@ class DailyCache:
 
     # ---------- 内部 ----------
     def _conn(self):
-        con = sqlite3.connect(self.db_path)
+        # ★2026-12-10：并发写入（如两个抓取进程 / 抓取 + 增量）时默认 5s 锁等待会直接抛
+        #   "database is locked" 让整条抓取循环崩掉。放宽到 60s busy 等待，写锁排队而非失败。
+        con = sqlite3.connect(self.db_path, timeout=60)
+        try:
+            con.execute("PRAGMA busy_timeout=60000")
+        except Exception:
+            pass
         return con
 
     def _conn_inc(self):
-        con = sqlite3.connect(self.inc_path)
+        con = sqlite3.connect(self.inc_path, timeout=60)
+        try:
+            con.execute("PRAGMA busy_timeout=60000")
+        except Exception:
+            pass
         return con
 
     def _init_schema(self):
@@ -276,10 +286,18 @@ class DailyCache:
 
     @staticmethod
     def _ro_uri(p) -> str:
-        """只读 immutable URI（★主库 3.7GB 普通连接等锁 20s → immutable 0.01s；
-        已登记文件被环境锁只读时普通连接会等满 timeout）
-        ★2026-12-10 Linux 适配：相对路径 Path.as_uri() 会抛 ValueError，先 resolve 成绝对路径"""
+        """（历史保留）只读 immutable URI 字符串"""
         return f"{Path(p).resolve().as_uri()}?mode=ro&immutable=1"
+
+    @staticmethod
+    def _ro_conn(p, timeout: int = 15):
+        """★2026-12-10 安全只读连接（全站统一）。
+        原实现一律 `immutable=1`：它在**有写入方正在提交**（数据更新跑 fetch/增量）时会读到
+        半成品镜像 → sqlite 报 `database disk image is malformed` → 调用方大多 `except: continue`
+        静默跳过 → latest_trade_date 返回 None、面板"数据日"空白、扫描报"行情面板为空"。
+        改为 ro_connect：普通只读连接（写锁排队）优先，失败再退回 immutable。"""
+        from data.db import ro_connect
+        return ro_connect(str(Path(p).resolve()), timeout=timeout)
 
     # ---------- 读取（唯一读取入口）----------
     def latest_trade_date(self):
@@ -306,7 +324,7 @@ class DailyCache:
                 continue
             try:
                 is_main = (Path(p) == self.db_path)
-                con = sqlite3.connect(self._ro_uri(p), uri=True, timeout=3) if is_main else sqlite3.connect(p, timeout=3)
+                con = self._ro_conn(p) if is_main else sqlite3.connect(p, timeout=15)
                 try:
                     row = con.execute(
                         "SELECT MAX(date) FROM daily_bar WHERE code NOT LIKE 'sh.%' AND code NOT LIKE 'sz.%'"
@@ -330,7 +348,7 @@ class DailyCache:
                         continue
                     try:
                         is_main = (Path(p) == self.db_path)
-                        con = _sq.connect(self._ro_uri(p), uri=True, timeout=3) if is_main else _sq.connect(p, timeout=3)
+                        con = self._ro_conn(p) if is_main else _sq.connect(p, timeout=15)
                         try:
                             r = con.execute(
                                 "SELECT COUNT(DISTINCT code) FROM daily_bar WHERE date=? "
@@ -378,7 +396,7 @@ class DailyCache:
                 is_main = (Path(p) == self.db_path)
                 is_static_inc = (Path(p) != self.inc_path)
                 if is_main or is_static_inc:
-                    con = sqlite3.connect(self._ro_uri(p), uri=True, timeout=3)
+                    con = self._ro_conn(p)
                 else:
                     con = sqlite3.connect(p, timeout=3)
                 try:
@@ -432,7 +450,7 @@ class DailyCache:
             try:
                 # ★2026-08-10：主库与时间戳增量库 immutable；固定 inc 库普通连接（可能正写）
                 if p == str(self.db_path) or p != str(self.inc_path):
-                    con = sqlite3.connect(self._ro_uri(p), uri=True, timeout=3)
+                    con = self._ro_conn(p)
                 else:
                     con = sqlite3.connect(p, timeout=3)
             except Exception:
@@ -485,7 +503,7 @@ class DailyCache:
                 continue
             try:
                 is_main = (Path(p) == self.db_path)
-                con = sqlite3.connect(self._ro_uri(p), uri=True, timeout=3) if is_main else sqlite3.connect(p, timeout=3)
+                con = self._ro_conn(p) if is_main else sqlite3.connect(p, timeout=15)
                 try:
                     cur = con.execute(
                         "SELECT code,adjust,start_date,end_date,rows,updated_at "

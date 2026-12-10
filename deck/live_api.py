@@ -19,6 +19,7 @@ from deck.err_hint import deg_add, deg_reset, deg_list, friendly, hint_of, degra
 BASE = Path(__file__).resolve().parent.parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+from data.db import ro_connect
 
 _fwd_cache = {"ts": 0, "data": None}
 _cal_cache = {"ts": 0, "data": None}   # ★#150 日历缓存（数据源版本 5min）
@@ -104,8 +105,7 @@ def live_forward(force: bool = False) -> dict:
             for _p in (["data/cache/bars.db"] +
                        [str(p) for p in sorted(_P3("data/cache").glob("bars_incr_*.db"))[-3:]]):
                 try:
-                    con = _sq2.connect(_P3(_p).resolve().as_uri() + "?mode=ro&immutable=1",
-                                       uri=True, timeout=3)
+                    con = ro_connect(str(_P3(_p).resolve()) if "_P3" in dir() else str(_P(_p).resolve()), timeout=5)
                     _m = con.execute("SELECT MAX(date) FROM daily_bar").fetchone()[0]
                     con.close()
                     if _m and (_m > (mx or "")):
@@ -427,7 +427,7 @@ def live_holdings() -> dict:
     #   stock_basic 匹配；名称缺失曾导致持仓显示为裸 code）
     try:
         import sqlite3 as _sq
-        _con = _sq.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True, timeout=3)
+        _con = ro_connect("data/cache/stock_basic.db", timeout=3)
         for _p in pf.get("positions", []):
             _c = _p.get("code", "")
             if not _p.get("name") or _p["name"] == _c:
@@ -937,7 +937,7 @@ def live_funnel() -> dict:
     bars_rows = None
     try:
         import sqlite3 as _sq
-        _c = _sq.connect("file:data/cache/bars.db?mode=ro&immutable=1", uri=True, timeout=3)
+        _c = ro_connect("data/cache/bars.db", timeout=3)
         bars_rows = _c.execute("SELECT COUNT(*) FROM daily_bar WHERE adjust='qfq' AND code != 'SH.000300'").fetchone()[0]
         _c.close()
     except Exception:
@@ -1046,7 +1046,7 @@ def live_turnlow_top(top_n: int = 20) -> dict:
         # 名字映射
         names = {}
         try:
-            con = _sq.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True)
+            con = ro_connect("data/cache/stock_basic.db")
             names = dict(con.execute("SELECT code, name FROM stock_basic").fetchall())
             con.close()
         except Exception:
@@ -1771,8 +1771,7 @@ def _batch_review_payload(entries: list) -> dict:
             if _key in _mkt_median_cache:
                 return _mkt_median_cache[_key]
             try:
-                _c4 = _sq4.connect("file:data/cache/bars.db?mode=ro&immutable=1",
-                                   uri=True, timeout=3)
+                _c4 = ro_connect("data/cache/bars.db", timeout=3)
                 _a = dict(_c4.execute(
                     "SELECT code, close FROM daily_bar WHERE date=? AND adjust='qfq'", (d0,)).fetchall())
                 _b = dict(_c4.execute(
@@ -2185,7 +2184,7 @@ def live_factor_perf() -> dict:
         return out
     try:
         import sqlite3 as _sq
-        con = _sq.connect(f"file:{db}?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect(db, timeout=3)
         aggs = [{"factor": r[0], "n_pitch": r[1], "n_done_t5": r[2],
                  "t1_avg": r[3], "t5_avg": r[4], "t5_win": r[5], "excess_avg": r[6]}
                 for r in con.execute(
@@ -2220,7 +2219,7 @@ def live_factor_ranking() -> dict:
         # 1. 读证据权重配置（evidence_weights 表）
         backtest_w, live_w, min_live, boost = 1.0, 0.4, 20.0, 1.2
         try:
-            con = _sq.connect("file:data/cache/unified.db?mode=ro&immutable=1", uri=True, timeout=3)
+            con = ro_connect("data/cache/unified.db", timeout=3)
             for k, v in con.execute("SELECT key, value FROM evidence_weights").fetchall():
                 try:
                     if k == "backtest_w": backtest_w = float(v)
@@ -2309,7 +2308,7 @@ def live_db_view() -> dict:
     import sqlite3 as _sq
     out = {"ok": True, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "tables": {}, "ranking": []}
     try:
-        con = _sq.connect("file:data/cache/unified.db?mode=ro&immutable=1", uri=True, timeout=3)
+        con = ro_connect("data/cache/unified.db", timeout=3)
         for tbl, name in (("factor_agg", "因子实战聚合"), ("factor_pitch", "因子×Pitch 明细"),
                           ("factor_backtest", "因子全量回测（top20%→T+1）"),
                           ("evidence_weights", "证据权重配置"), ("market_daily", "市场日线快照")):
@@ -2481,7 +2480,7 @@ def live_strong_hits() -> dict:
         from factors.opportunities.scan import load_strong_hits
         hits = load_strong_hits()
         import sqlite3 as _sq
-        con = _sq.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True)
+        con = ro_connect("data/cache/stock_basic.db")
         meta = {r[0]: (r[1], r[2] or "") for r in con.execute(
             "SELECT code, name, industry FROM stock_basic").fetchall()}
         con.close()
@@ -2541,7 +2540,7 @@ def live_auction() -> dict:
         d8 = sorted(sig.keys())[-1]
         day = sig[d8]
         import sqlite3 as _sq
-        con = _sq.connect("file:data/cache/stock_basic.db?mode=ro&immutable=1", uri=True)
+        con = ro_connect("data/cache/stock_basic.db")
         meta = {r[0]: (r[1], r[2] or "") for r in con.execute(
             "SELECT code, name, industry FROM stock_basic").fetchall()}
         con.close()
@@ -3086,8 +3085,7 @@ def live_data_assets() -> dict:
            "tables": [], "inventory": [], "lineage": []}
     try:
         import sqlite3 as _sq
-        _con = _sq.connect("file:data/cache/unified.db?mode=ro&immutable=1",
-                           uri=True, timeout=3)
+        _con = ro_connect("data/cache/unified.db", timeout=3)
         _cur = _con.cursor()
         for (t,) in _cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
             try:
