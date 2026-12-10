@@ -2246,16 +2246,21 @@ def live_factor_ranking() -> dict:
                 except Exception: pass
         except Exception:
             health = {}
-        # 4. ★别名映射（主系统财务/技术因子名 → 外包因子名，如 pe_pct→bp / sq_nyoy→sue / roe→f_score）
-        #    factor_agg 是主系统因子名，factor_health 是外包因子名——需 alias_of 对齐后匹配实战业绩
+        # 4. ★2026-12-10 口径修正①：健康表主键 = DIRECTION_NORMALIZED_ICIR
+        #    健康表按「方向归一化后」的 IC 判定（反向有效因子 status=反向有效但 icir=-0.74），
+        #    若直接按 icir 降序排，深反向因子会被顶到榜首（limit_up_premium 3.94 与
+        #    炸板 -0.56 并列第一梯队）——排序必须用绝对强度 |ICIR120|。
+        #    5. ★口径修正②：别名映射方向错误（主系统名 → 外包名，而实战业绩是主系统名）
+        #       → 实战样本永远匹配不上（实测 4 个有样本因子全部 n_pitch=0 / live_eff=0，
+        #       权重表 live_w=0 又把实测权重直接压成 0 → 综合分恒等于回测名次）。
+        #       改为双向映射（外包名 → 自己的实测，主系统名 → alias 后的实测）。
         try:
             from factors.signal_family import alias_of
         except Exception:
             alias_of = lambda x: x
         perf_ext = {}
         for f, p in perf.items():
-            m = alias_of(f)
-            d = perf_ext.setdefault(m, {"n": 0, "t1s": [], "t5s": [], "t5ws": [], "src": []})
+            d = perf_ext.setdefault(f, {"n": 0, "t1s": [], "t5s": [], "t5ws": [], "src": []})
             d["n"] += p.get("n", 0)
             if p.get("t1") is not None: d["t1s"].append(p["t1"])
             if p.get("t5") is not None: d["t5s"].append(p["t5"])
@@ -2266,18 +2271,51 @@ def live_factor_ranking() -> dict:
             d["t1"] = _st.mean(d["t1s"]) if d["t1s"] else None
             d["t5"] = _st.mean(d["t5s"]) if d["t5s"] else None
             d["t5w"] = _st.mean(d["t5ws"]) if d["t5ws"] else None
-        # 5. 构建因子行（以 factor_health 为主，perf_ext 按外包名关联实战业绩）
+
+        def _perf_for(name):
+            """先按名字直取，再按「主系统名 → 外包名」映射取（两种命名都覆盖）"""
+            p = perf_ext.get(name)
+            if p:
+                return p
+            try:
+                alt = alias_of(name)
+            except Exception:
+                return {}
+            return perf_ext.get(alt) or {}
+
+        # 6. 构建因子行（factor_health 全集；方向归一化强度 + 分层）
+        try:
+            from factors.risk.factor_risk import load_health as _lh
+            _health_rows = _lh()
+        except Exception:
+            _health_rows = []
+        _meta = {}
+        for r in _health_rows:
+            try:
+                _meta[str(r.get("factor") or "")] = {
+                    "status": r.get("status"), "category": r.get("category"),
+                    "ic_mean": float(r.get("ic_mean") or 0), "desc": r.get("desc"),
+                    "icir_chg": float(r.get("icir120_chg") or 0),
+                }
+            except Exception:
+                pass
         rows = []
         for f, icir in health.items():
-            p = perf_ext.get(f) or {}
+            p = _perf_for(f)
             n = p.get("n", 0)
             live_metric = p.get("t5") if p.get("t5") is not None else p.get("t1")  # 优先 T+5，未到期用 T+1
-            rows.append({"factor": f, "icir120": icir, "n_pitch": n, "live_metric": live_metric,
+            rows.append({"factor": f, "icir120": icir, "abs_icir": abs(icir),
+                         "icir120_chg": (_meta.get(f) or {}).get("icir_chg"),
+                         "status": (_meta.get(f) or {}).get("status"),
+                         "category": (_meta.get(f) or {}).get("category"),
+                         "desc": (_meta.get(f) or {}).get("desc"),
+                         "n_pitch": n, "live_metric": live_metric,
                          "t1_avg": p.get("t1"), "t5_avg": p.get("t5"), "t5_win": p.get("t5w"),
                          "src_factors": p.get("src", []),
-                         "bt_rank": None, "live_rank": None, "composite": None, "live_eff": 0.0})
-        # 回测排名（icir120 降序 → 排名 1=最强）
-        rows.sort(key=lambda x: -x["icir120"])
+                         "bt_rank": None, "live_rank": None, "composite": None, "live_eff": 0.0,
+                         "layer": None, "net_score": None, "rank": None})
+        # 回测排名（|ICIR120| 降序 → 排名 1=最强，方向已由健康表归一化）
+        rows.sort(key=lambda x: -x["abs_icir"])
         for i, r in enumerate(rows): r["bt_rank"] = i + 1
         # 实战排名（live_metric 降序，仅有 pitch 样本的因子）
         live_rows = [r for r in rows if r["n_pitch"] > 0]
@@ -2291,11 +2329,50 @@ def live_factor_ranking() -> dict:
             if lv_rank is None:
                 r["composite"] = float(bt_rank)   # 无实战样本 → 纯回测
             else:
-                r["composite"] = round(bt_rank * (1 - r["live_eff"]) + lv_rank * r["live_eff"], 2)
+                r["composite"] = max(1.0, round(bt_rank * (1 - r["live_eff"]) + lv_rank * r["live_eff"], 2))
         # 最终排名（composite 升序）
         rows.sort(key=lambda x: x["composite"])
         for i, r in enumerate(rows): r["rank"] = i + 1
+        # 6b. ★2026-12-10 口径修正③（可用性分层）：综合排名只给「能进池」的因子用。
+        #     反向/失效/衰减因子 ICIR 绝对值很高（炸板 -0.56、涨停换手 -0.74），按强度排
+        #     会全部挤进 Top20，但它们只能做 FRC 排雷、不能进 EXT 选股池
+        #     → 分层标签 + 净贡献分（反向 |=|，失效 = |ICIR|×0.3），默认视图按净贡献排序。
+        _layer_map = {}
+        try:
+            _us = sorted(_UI_DATA_DIR.glob("factor_usage_*.json"), key=lambda p: p.stat().st_mtime)
+            if _us:
+                _u = json.loads(_us[-1].read_text(encoding="utf-8"))
+                for _ln, _items in (_u.get("layers") or {}).items():
+                    for _fn in (_items or {}):
+                        _layer_map[_fn] = _ln
+        except Exception as _e:
+            deg_add("因子用途分层", _e)
+        _layer_cn = {"ext_decision": "EXT选股", "frc_mine": "FRC排雷",
+                     "deferred": "暂缓", "disabled": "禁用", "unknown": "未分类"}
+        for r in rows:
+            st = r["status"] or ""
+            ln = _layer_map.get(r["factor"])
+            r["layer"] = ln
+            r["layer_cn"] = _layer_cn.get(ln, "未分类")
+            if "反向" in st:
+                r["net_score"] = r["abs_icir"]                 # 反向可用（做空/排雷口径）
+            elif "失效" in st or "衰减" in st:
+                r["net_score"] = round(r["abs_icir"] * 0.3, 4)
+            else:
+                r["net_score"] = r["abs_icir"]
+            r["selectable"] = (ln == "ext_decision")
+        # 净贡献降序（选择池口径）
+        rows.sort(key=lambda x: -x["net_score"])
+        for i, r in enumerate(rows): r["use_rank"] = i + 1
+        # 默认展示序：可进池优先 → 净贡献降序（其余保持在全量表里，前端可切视图）
         out["ranking"] = rows
+        out["n_selectable"] = sum(1 for r in rows if r["selectable"])
+        out["n_with_live"] = sum(1 for r in rows if r["n_pitch"] > 0)
+        out["top_selectable"] = [r for r in rows if r["selectable"]][:20]
+        out["config"]["ranking_rule"] = ("回测排名=｜ICIR120｜降序（方向已由健康表归一化）；"
+                                         "综合分=回测名次×(1-实测权重)+实战名次×实测权重；"
+                                         "净贡献=｜ICIR｜（失效/衰减×0.3）；可进池=使用分层 ext_decision")
+        out["config"]["live_weight_effective"] = live_w
     except Exception as e:
         out["ok"] = False
         out["err"] = str(e)[:120]
@@ -2530,15 +2607,44 @@ def live_factor_ui_pack() -> dict:
 _STYLE_STATE_CSV = Path("data/factorpool/output/f3_style_state.csv")
 
 
+def _style_rotation_files(n: int = 60) -> list:
+    """全部 factor_style_rotation 快照（按 mtime 正序）——每日链都写一份，天然是风格历史"""
+    try:
+        return sorted(_UI_DATA_DIR.glob("factor_style_rotation_*.json"),
+                      key=lambda p: p.stat().st_mtime)[-n:]
+    except Exception:
+        return []
+
+
+def _style_history_from_snapshots() -> list:
+    """从 factor_style_rotation 快照还原「按月主导风格」序列 → [{date:'YYYY-MM', dominant}]"""
+    by_month = {}
+    for f in _style_rotation_files(400):
+        try:
+            j = _clean_nan(json.loads(f.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+        st, dt = j.get("current_style"), str(j.get("date") or "")
+        if st and len(dt) >= 7:
+            by_month[dt[:7]] = st          # 同月取最新快照
+    return [{"date": m, "dominant": by_month[m]} for m in sorted(by_month)]
+
+
 def live_rotation_calendar() -> dict:
     """★2026-08-13 #329 A股择时轮动日历：F3 月度风格状态机（dominant 历史）+
     factor_style_rotation（当前风格 + boost/trim 因子族）+ 日历效应窗口（H16/H17/CAL）。
-    一次 fetch 全渲染：当前风格徽章 + 近 24 月风格轮动时间轴 + 未来日历节点。"""
+    一次 fetch 全渲染：当前风格徽章 + 近 24 月风格轮动时间轴 + 未来日历节点。
+
+    ★2026-12-10 数据源回退链（本体从未生成 f3_style_state.csv → 时间轴永远是空的）：
+       ① F3 状态机 CSV（外包口径，若用户补齐则优先）
+       ② factor_style_rotation 快照历史（★本地自建，每日链自动累积 → 时间轴自动变长）
+    """
     import csv as _csv
     from collections import Counter as _Counter
     out = {"ok": True, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "current_style": None, "style_history": [], "style_dist": {},
-           "weights": {}, "cal_win": None, "cal_month": {}, "cal_upcoming": []}
+           "weights": {}, "cal_win": None, "cal_month": {}, "cal_upcoming": [],
+           "history_source": None}
     # 1) F3 月度风格历史（dominant 序列）
     try:
         if _STYLE_STATE_CSV.exists():
@@ -2548,8 +2654,21 @@ def live_rotation_calendar() -> dict:
                 out["style_history"] = [{"date": r.get("date", "")[:7], "dominant": r.get("dominant")}
                                         for r in rows[-24:]]
                 out["current_style"] = rows[-1].get("dominant")
+                out["history_source"] = "f3_style_state.csv"
     except Exception:
         pass
+    # 1b) 回退：本地风格轮动快照历史（逐日累积 → 按月取主导）
+    if not out["style_history"]:
+        try:
+            hist = _style_history_from_snapshots()
+            if hist:
+                out["style_history"] = hist[-24:]
+                out["style_dist"] = {k: v for k, v in _Counter(x["dominant"] for x in hist).items()}
+                out["history_source"] = "factor_style_rotation 快照累积"
+                if not out["current_style"]:
+                    out["current_style"] = hist[-1]["dominant"]
+        except Exception as _e:
+            deg_add("风格历史(快照回退)", _e)
     # 2) factor_style_rotation（当前风格 + boost/trim 权重）
     try:
         fs = sorted(_UI_DATA_DIR.glob("factor_style_rotation_*.json"), key=lambda p: p.stat().st_mtime)
@@ -2805,6 +2924,26 @@ def live_timing_dash() -> dict:
                 out["temp_zone"] = _tjj.get("zone", "")
         except Exception as _deg_e:
             deg_add('情绪温度原始序列', _deg_e)
+        # 2b) ★风格历史（pitch 页「择时轮动日历」时间轴的数据源）
+        try:
+            _hist = []
+            if _STYLE_STATE_CSV.exists():
+                import csv as _csv2
+                _rows = list(_csv2.DictReader(_STYLE_STATE_CSV.read_text(encoding="utf-8-sig").splitlines()))
+                _hist = [{"date": r.get("date", "")[:7], "dominant": r.get("dominant")}
+                         for r in _rows[-24:] if r.get("dominant")]
+                if _hist:
+                    out["style_history_src"] = "f3_style_state.csv"
+            if not _hist:
+                _hist = _style_history_from_snapshots()[-24:]
+                if _hist:
+                    out["style_history_src"] = "factor_style_rotation 快照累积"
+            if _hist:
+                from collections import Counter as _Cnt2
+                out["style_history"] = _hist
+                out["style_dist"] = {k: v for k, v in _Cnt2(x["dominant"] for x in _hist).items()}
+        except Exception as _deg_e:
+            deg_add('风格历史序列', _deg_e)
         # 3) 日历窗口 + 未来预告（H16/H17）
         try:
             from data.calendar_hook import get_window, upcoming

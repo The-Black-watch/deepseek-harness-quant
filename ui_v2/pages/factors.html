@@ -328,27 +328,66 @@
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }
 
-  /* Tab 4：综合排名（Pitch v3——算法说明移到说明页） */
+  /* Tab 4：综合排名（★2026-12-10 口径重构：强度=｜ICIR120｜ · 分层 · 净贡献 · 视图切换） */
   function loadRanking(box) {
     LW.api.get('/api/live/factor_ranking').then(function (d) {
       if (!d.ok) { box.innerHTML = ' ' + (d.err || '排名不可用'); return; }
-      var rows = (d.ranking || []).slice(0, 60).map(function (r) {
-        var live = (r.live_metric != null && !isNaN(r.live_metric)) ? '<b style="color:' + R.color(r.live_metric) + '">' + (r.live_metric * 100).toFixed(2) + '%</b>' : '<span style="opacity:.4">—</span>';
-        var eff = r.live_eff > 0 ? '<span class="tag-st tag-new">实测 ' + Math.round(r.live_eff * 100) + '%</span>' : '<span style="opacity:.35">—</span>';
-        return '<tr><td class="td-num"><b>' + r.rank + '</b></td>' +
-          '<td><b>' + R._f(r.factor) + '</b></td>' +
-          '<td class="td-num">' + (r.icir120 != null ? r.icir120.toFixed(2) : '—') + '</td>' +
-          '<td class="td-num" style="opacity:.6">#' + r.bt_rank + '</td>' +
-          '<td class="td-num">' + r.n_pitch + '</td>' +
-          '<td class="td-num">' + live + '</td>' +
-          '<td class="td-num" style="opacity:.6">' + (r.live_rank ? '#' + r.live_rank : '—') + '</td>' +
-          '<td class="td-num"><b>' + (r.composite != null ? r.composite.toFixed(1) : '—') + '</b></td>' +
-          '<td>' + eff + '</td></tr>';
-      }).join('');
-      box.innerHTML =
-        '<div class="v2-card" style="margin-top:0"><h2> 因子综合排名 <span class="tag">' + (d.ranking || []).length + ' 因子 · Pitch v3 实测加权</span></h2>' +
-        '<div class="mini" style="margin:6px 0 10px;color:var(--muted)">实测强（正收益）因子排名加权增强，实战优先于回测 · <a href="/help#factor-rank" style="color:var(--navy2)">算法说明见说明页</a></div>' +
-        '<table><thead><tr><th>排名</th><th>因子</th><th style="text-align:right">回测ICIR120</th><th style="text-align:right">回测排名</th><th style="text-align:right">pitch样本</th><th style="text-align:right">实战业绩</th><th style="text-align:right">实战排名</th><th style="text-align:right">综合分</th><th>实测权重</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      var all = d.ranking || [];
+      var cfg = d.config || {};
+      var view = 'select';   // select=可进池（默认） / all=全量
+
+      function fmt(v, n) { return (v != null && !isNaN(v)) ? Number(v).toFixed(n != null ? n : 3) : '<span style="opacity:.35">—</span>'; }
+      function statusTag(st) {
+        if (!st) return '—';
+        var cls = st.indexOf('反向') >= 0 ? 'tag-dim' : (st.indexOf('失效') >= 0 || st.indexOf('衰减') >= 0 ? 'tag-dim' : 'tag-ok');
+        return '<span class="tag-st ' + cls + '">' + R._f(st) + '</span>';
+      }
+
+      function rowsOf() {
+        var list = view === 'select' ? all.filter(function (r) { return r.selectable; }) : all;
+        return list.slice(0, 60).map(function (r) {
+          var live = (r.live_metric != null && !isNaN(r.live_metric))
+            ? '<b style="color:' + R.color(r.live_metric) + '">' + (r.live_metric * 100).toFixed(2) + '%</b>' : '<span style="opacity:.35">—</span>';
+          var eff = r.live_eff > 0 ? '<span class="tag-st tag-new">实测 ' + Math.round(r.live_eff * 100) + '%</span>' : '<span style="opacity:.3">—</span>';
+          var icl = r.icir120 < 0 ? ' style="color:#8a93a6"' : '';
+          var dir = r.icir120 < 0 ? '<span class="mini" style="opacity:.6">反向</span>' : '';
+          return '<tr><td class="td-num" style="opacity:.5">' + (r.use_rank || r.rank) + '</td>' +
+            '<td><b>' + R._f(r.factor) + '</b>' + (r.desc ? '<div class="mini" style="opacity:.55;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + R._f(r.desc) + '</div>' : '') + '</td>' +
+            '<td>' + (r.layer_cn ? '<span class="tag-st ' + (r.selectable ? 'tag-ok' : 'tag-dim') + '">' + R._f(r.layer_cn) + '</span>' : '—') + '</td>' +
+            '<td>' + statusTag(r.status) + '</td>' +
+            '<td class="td-num"><b' + icl + '>' + fmt(r.icir120, 3) + '</b>' + dir + '</td>' +
+            '<td class="td-num">' + fmt(r.abs_icir, 3) + '</td>' +
+            '<td class="td-num">' + (r.n_pitch || 0) + '</td>' +
+            '<td class="td-num">' + live + '</td>' +
+            '<td>' + eff + '</td></tr>';
+        }).join('');
+      }
+
+      function render() {
+        var nSel = d.n_selectable || 0, nLive = d.n_with_live || 0;
+        var lw = cfg.live_weight_effective != null ? cfg.live_weight_effective : 0;
+        box.innerHTML =
+          '<div class="v2-card" style="margin-top:0"><h2> 因子综合排名 <span class="tag">' + all.length + ' 因子 · 可进池 ' + nSel + ' · 有实战样本 ' + nLive + '</span></h2>' +
+          '<div class="v2-summary" style="margin:8px 0 10px">' +
+            '<span class="tm">排序口径：强度 = <b>｜ICIR120｜</b>（方向已由因子健康表归一化）</span>' +
+            '<span class="mini">反向/失效因子 ICIR 数值很大，直接按 ICIR 排会被顶到榜首 —— 因此默认视图只列<b>可进 EXT 选股池</b>的因子；FRC 排雷因子请到「风控」Tab 看</span>' +
+            '<span class="mini" style="opacity:.75">实测权重 live_w=' + lw + '（样本 ≥' + (cfg.min_live_samples || 20) + ' 才全额介入；当前实测样本仅覆盖 ' + nLive + ' 个因子）· <a href="/help#factor-rank" style="color:var(--navy2)">算法说明</a></span>' +
+          '</div>' +
+          '<div style="margin:4px 0 10px">' +
+            '<button class="dt-tab" id="rk-select" style="padding:6px 12px;min-width:0' + (view === 'select' ? ';background:#eef0fb;border-color:#c9cef2' : '') + '">可进池 · ' + nSel + '</button>' +
+            '<button class="dt-tab" id="rk-all" style="padding:6px 12px;min-width:0;margin-left:6px' + (view === 'all' ? ';background:#eef0fb;border-color:#c9cef2' : '') + '">全量 · ' + all.length + '</button>' +
+            '<span class="mini" style="margin-left:10px;opacity:.6">按净贡献降序（失效/衰减 ×0.3）；每行悬停可见因子说明</span>' +
+          '</div>' +
+          '<table><thead><tr><th>#</th><th>因子</th><th>分层</th><th>状态</th>' +
+            '<th style="text-align:right">ICIR120</th><th style="text-align:right">｜ICIR｜</th>' +
+            '<th style="text-align:right">pitch样本</th><th style="text-align:right">实战业绩</th><th>实测权重</th></tr></thead>' +
+          '<tbody>' + rowsOf() + '</tbody></table>' +
+          '<div class="mini" style="margin-top:8px;opacity:.6">提示：' + (cfg.ranking_rule || '') + '</div></div>';
+        var bs = document.getElementById('rk-select'), ba = document.getElementById('rk-all');
+        if (bs) bs.onclick = function () { view = 'select'; render(); };
+        if (ba) ba.onclick = function () { view = 'all'; render(); };
+      }
+      render();
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }
 

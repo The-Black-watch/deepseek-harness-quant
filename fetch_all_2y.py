@@ -87,24 +87,21 @@ def load_universe():
 
 
 def already_done(code, end_date):
-    """断点续传：bar_meta 里该股 end_date 视为完成。
-    ★2026-12-10 修复：目标末日若为周末/假期，实际最后交易日 < end_date，
-    原判 >= end_date 永远 False → 每次重启重复下载已完成的股票。
-    改为 end_date 回推 5 天比较（12-29 >= 12-26 → 跳过）。
-    ★code 参数为前缀式 'SH.600059'，bar_meta 用后缀式 '600059.SH'，需转换。"""
+    """断点续传：直接查 daily_bar 实际数据（bar_meta 不可靠——本轮实测下载成功但 meta 未落）。
+    判定标准：该股在 [目标年-06-01 ~ end_date] 窗口内已有行情行，即该年历史已补齐（窗口随 end_date 自适应）。
+    ★code 参数为前缀式 'SH.600059'，库内为后缀式 '600059.SH'，需转换。"""
     try:
         import sqlite3
-        from datetime import datetime, timedelta
-        _num, _suf = code.split(".")
+        # 前缀式 'SH.600059' → 后缀式 '600059.SH'
+        _suf, _num = code.split(".")
         code = f"{_num}.{_suf}"
-        cutoff = (datetime.strptime(end_date, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d")
+        win_start = f"{end_date[:4]}-06-01"
         con = sqlite3.connect(DB_PATH)
         row = con.execute(
-            "SELECT end_date, rows FROM bar_meta WHERE code=? AND adjust='qfq'",
-            (code,)).fetchone()
+            "SELECT 1 FROM daily_bar WHERE code=? AND date>=? AND date<=? LIMIT 1",
+            (code, win_start, end_date)).fetchone()
         con.close()
-        if row and row[0] and str(row[0]) >= cutoff and (row[1] or 0) > 100:
-            return True
+        return bool(row)
     except Exception:
         pass
     return False
@@ -132,10 +129,11 @@ def fetch_one(std_code, name, start_date, end_date, max_retry=3):
             # 新浪 turnover 是小数（0.0032=0.32%）→ ×100
             df["turn"] = df["turnover"] * 100
             df["is_st"] = 1 if ("ST" in name.upper() or "退" in name) else 0
-            # ★2026-12-10 统一代码格式：写入用后缀式 '600059.SH'（与原库 2024+ 数据一致）。
-            # 此前写 'SH.600059' 前缀式导致同股历史/现价数据分裂在两个 code 下，系统查不到历史。
+            # ★2026-12-11 修正：universe 是前缀式 'SH.600059'（akshare），
+            # 库内标准是后缀式 '600059.SH' → num/suf 反转拼接。
+            # （#541 修复：此前 _num,_suf=split 后原样拼接，前缀式原样入库）
             _num, _suf = std_code.split(".")
-            df["code"] = f"{_num}.{_suf}"
+            df["code"] = f"{_suf}.{_num}"
             std_code = df["code"]
             std = df[["code", "date", "open", "high", "low", "close", "preclose",
                       "volume", "amount", "turn", "pct_chg", "is_st"]].copy()

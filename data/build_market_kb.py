@@ -241,7 +241,9 @@ def build(con):
     _now = __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     _defaults = [
         ("backtest_w", 1.0, "回测证据权重（ICIR120/胜率标准化）——实测样本不足时主导"),
-        ("live_w", 0.0, "实测证据权重（factor_pitch_perf T+1/T+5 实盘业绩）——数据积累后调高"),
+        # ★2026-12-10：0.0 会让「综合排名」恒等于回测排名（实测证据被完全屏蔽）→
+        #   默认 0.4，样本不足仍由 min_live_samples 线性衰减，避免小样本误导。
+        ("live_w", 0.4, "实测证据权重（factor_pitch_perf 实盘业绩）——满 min_live_samples 才全额生效"),
         ("min_live_samples", 20, "实测样本门槛——单因子 pitch 次数低于此数回测主导"),
         ("live_strong_boost", 1.2, "实测强因子加成（实测 T+5 显著为正时 score×此系数）"),
         ("ai_pool_w", 1.0, "AI 主观池展示权重（页面显示不参与引擎排序，预留）"),
