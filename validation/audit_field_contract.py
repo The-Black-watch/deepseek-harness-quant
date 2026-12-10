@@ -134,7 +134,12 @@ def main():
         for _, fs in uses:
             all_fields |= fs
         # 页面自身状态键（不是 API 字段）：由 var 名自我赋值的常见模式豁免
-        gaps = sorted(x for x in all_fields if x not in keys and not x.startswith("_"))
+        # 数组/内置方法名不是载荷字段（如 Promise.all 的 rs.forEach/map），跳过
+        JS_BUILTIN = {"forEach", "map", "filter", "length", "concat", "join", "some", "every",
+                      "reduce", "indexOf", "find", "slice", "push", "sort", "keys", "values",
+                      "entries", "then", "catch", "push", "toString", "hasOwnProperty"}
+        gaps = sorted(x for x in all_fields
+                      if x not in keys and not x.startswith("_") and x not in JS_BUILTIN)
         total_gap += len(gaps)
         print(f"\n{'✅' if not gaps else '⚠ '} {api}  字段 {len(all_fields)} 个，缺口 {len(gaps)}"
               f"  ({', '.join(u[0] for u in uses[:3])}{'…' if len(uses) > 3 else ''})")

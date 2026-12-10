@@ -401,3 +401,13 @@ div:empty[id$="-box"]:not(#chain-box) { animation: lw-loading-breathe 1.6s var(-
   .pt-kpi, .v2-kpi { grid-template-columns:1fr !important; }
   .pt-score-box { padding:6px 0 !important; }
 }
+
+/* ★降级提示条（接口 partial/degraded 驱动）：数据源缺失时明确告知，而不是静默渲染成 — */
+.deg-note {
+  display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap;
+  margin: 8px 0; padding: 8px 12px; border-radius: 8px;
+  background: rgba(242, 153, 74, .10);
+  border: 1px solid rgba(242, 153, 74, .35);
+  color: #f2994a; font-size: 12px; line-height: 1.5;
+}
+.deg-note b { color: #f2994a; font-weight: 600; }

@@ -174,17 +174,13 @@ def _resolve_route(path: str) -> Path:
 
 
 def _sector_err(e) -> str:
-    """★2026-12-10 板块研究台降级：把底层 sqlite/文件缺失报错翻成可执行的中文提示"""
-    s = str(e)
-    if "finance_report" in s or "no such table" in s:
-        return "缺少财报数据（finance.db 无 finance_report 表）——先接 Tushare 拉财报或跑 data/build_unified_db.py"
-    if "daily_close.parquet" in s:
-        return "缺少 output/daily_close.parquet（收盘价宽表）——先跑 python data/build_daily_close_pivot.py"
-    if "hist_mv" in s:
-        return "缺少流通市值库 hist_mv.db——先跑 python data/build_hist_mv.py"
-    if "stock_basic" in s:
-        return "缺少 stock_basic.db（股票基础表）——先跑 data/build_stock_basic_sina.py"
-    return s[:200]
+    """★2026-12-10 数据缺失/报错人话化 —— 统一委托 deck/err_hint.py（全站单一实现）"""
+    try:
+        sys.path.insert(0, str(BASE))
+        from deck.err_hint import friendly
+        return friendly(e)
+    except Exception:
+        return str(e)[:200]
 
 
 class Handler(BaseHTTPRequestHandler):

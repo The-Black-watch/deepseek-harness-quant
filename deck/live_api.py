@@ -14,6 +14,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from deck.err_hint import deg_add, deg_reset, deg_list, friendly, hint_of, degraded_api
 
 BASE = Path(__file__).resolve().parent.parent
 if str(BASE) not in sys.path:
@@ -210,6 +211,7 @@ def live_audit() -> dict:
     return {"ok": False, "error": "审计文件缺失"}
 
 
+@degraded_api
 def live_opp() -> dict:
     """机会池全量（★F5：Python 端预打双轨标记 track=科技/价值，JS 端纯渲染）"""
     d = _read("opp_pool_*.json")
@@ -225,8 +227,8 @@ def live_opp() -> dict:
                   {p.get("code") for p in d.get("pitch", [])}
         for o in ops:
             o["in_pitch"] = o.get("code") in _pcodes
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('机会池↔Pitch 同源标记', _deg_e)
     # ★2026-08-12 百轮#103：降权类型标记（实盘裁决体系落池——浏览机会池即知哪些类型降权）
     #   按 otype_name 匹配 down_warn label（短线情绪/价值重估 → 🔻 降权提示中）
     try:
@@ -234,8 +236,8 @@ def live_opp() -> dict:
         for o in ops:
             _otn = o.get("otype_name") or ""
             o["down_type"] = _otn if _otn in _dwl else None
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('类型降权标记', _deg_e)
     cards = {}
     try:
         cf = _latest_file("策略标注卡片*.json", "output")
@@ -246,8 +248,8 @@ def live_opp() -> dict:
             for c in cd:
                 if isinstance(c, dict) and c.get("id"):
                     cards[c["id"]] = c
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('策略标注卡片', _deg_e)
     # 双轨标记（复用 stock_check._is_tech：行业白名单 + 创业板/科创板）
     try:
         import sys as _s
@@ -292,8 +294,8 @@ def live_opp() -> dict:
             "n_passed": ds.get("n_passed", "—"),
             "advice": str(ds.get("advice", "—"))[:60],
         }
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('每日信号(daily_signal)', _deg_e)
     # ★2026-08-11 百轮#46：Pitch 一致性——机会池页展示的 pitch 用 pitch_v2（已过持有期过滤），
     #   与 Pitch 决策台同源（opp_pool.pitch 11 只未过滤 vs pitch_v2 10 只会让两页数字不一致）
     pitch_show = d.get("pitch", [])
@@ -301,8 +303,8 @@ def live_opp() -> dict:
         _pv = _read("pitch_v2_*.json")
         if _pv and _pv.get("pitch"):
             pitch_show = _pv.get("pitch")
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('Pitch 一致性(pitch_v2)', _deg_e)
     # ★2026-08-12 用户需求#180：系统建议标记 + 补位——daily_signal 的 hold_plan（策略决策池 20 只）
     #   与 scan 触发信号（196 只）是两条管线，建议里不在机会池的补进来（📌 建议标记），
     #   用户机会池一屏看全系统建议
@@ -327,8 +329,8 @@ def live_opp() -> dict:
                                 "note": "系统建议（策略决策池）", "industry": ""})
                     _have.add(_c)
                     n_suggested += 1
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('系统建议补位', _deg_e)
     return {
         "ok": True,
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -373,6 +375,7 @@ def live_watch() -> dict:
     }
 
 
+@degraded_api
 def live_holdings() -> dict:
     """持有池聚合：组合风控 + 模拟盘双轨 + 今日清单 + 真实持仓 + ★止盈状态（2026-08-11 百轮#4）"""
     pr = _read("position_risk_*.json", "report")   # ★2026-08-11 百轮#11 时间戳版 glob（固定名被锁）
@@ -387,8 +390,8 @@ def live_holdings() -> dict:
             _s.path.insert(0, str(BASE))
         from strategy.portfolio import _load
         pf = _load()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('持仓底表(strategy.portfolio)', _deg_e)
     # ★止盈状态挂到持仓条目（按 code 匹配）
     tp_map = {}
     if tp and isinstance(tp.get("positions"), list):
@@ -418,8 +421,8 @@ def live_holdings() -> dict:
             _p["otype_name"] = (_ti or {}).get("label")
             if _ot in _down_set:
                 _p["down_type"] = (_ti or {}).get("label") or _ot
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('持仓类型降权标注', _deg_e)
     # ★2026-08-12 百轮后#119：持仓名称/行业补全（portfolio 无 name/industry 字段——
     #   stock_basic 匹配；名称缺失曾导致持仓显示为裸 code）
     try:
@@ -433,8 +436,8 @@ def live_holdings() -> dict:
                     _p["name"] = _r[0] or _c
                     _p["industry"] = _r[1]
         _con.close()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('持仓名称/行业补全(stock_basic)', _deg_e)
     # ★2026-08-11 百轮#38：盈亏总览（持仓有 entry_price 才能算；缺失尝试回填）
     pnl = portfolio_pnl()
     # ★2026-08-12 百轮后#119：行业敞口（持仓行业分布——集中度风险可视化；Pitch 候选分布对照）
@@ -443,8 +446,8 @@ def live_holdings() -> dict:
         for _p in pf.get("positions", []):
             _ind = _p.get("industry") or "未知"
             _ind_expo[_ind] = _ind_expo.get(_ind, 0) + 1
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('行业敞口', _deg_e)
     # ★2026-08-11 百轮#40：组合绩效（净值曲线 + 回撤 + 交易统计）
     perf = portfolio_perf()
     # ★2026-08-12 百轮后#124：pnl 由 portfolio_pnl() 独立 _load() 原始文件（name=裸 code）——
@@ -455,8 +458,8 @@ def live_holdings() -> dict:
             _n = _name_map.get(_r.get("code"))
             if _n and _n != _r.get("code"):
                 _r["name"] = _n
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('盈亏名称修正', _deg_e)
     # ★#354 数据流通：pnl.rows 的 last_price/ret 回填到 pf.positions——持仓卡直接用现价
     #   （原 pf 原始 JSON 无 last_price 字段，前端持仓卡"现价"永远 —，盈亏/现价不通）
     try:
@@ -470,8 +473,8 @@ def live_holdings() -> dict:
                     _p["ret"] = _pr["ret"]
                 if _pr.get("price_src"):
                     _p["price_src"] = _pr["price_src"]
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('现价/收益回填', _deg_e)
     # ★2026-08-14 持仓页超限透明：over_limit 记录（超 5 只纪律拒绝）与 holding 分离——
     #   前端 KPI 只数 holding，over_limit 单独列"超限待处理"（原混在一起显示 6/5 且无标注）
     _held = [p for p in pf.get("positions", []) if p.get("status") == "holding"]
@@ -487,8 +490,8 @@ def live_holdings() -> dict:
         if isinstance(sa, dict) and isinstance(sa.get("entries"), list):
             sa = dict(sa)
             sa["entries"] = [e for e in sa["entries"] if e.get("code") in _held_codes]
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('持仓止损预警裁剪', _deg_e)
     return {
         "ok": True,
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -516,8 +519,9 @@ def portfolio_pnl() -> dict:
     try:
         from strategy.portfolio import _load, _save, _entry_price_of, _latest_close_of
         pf = _load()
-    except Exception:
-        return {"ok": False, "error": "portfolio 加载失败"}
+    except Exception as _e:
+        deg_add("持仓底表(strategy.portfolio)", _e)
+        return {"ok": False, "error": "portfolio 加载失败：" + friendly(_e)}
     positions = [p for p in pf.get("positions", [])
                  if p.get("status") == "holding"]
     changed = False
@@ -526,7 +530,8 @@ def portfolio_pnl() -> dict:
     _rt = None
     try:
         _rt = live_realtime()
-    except Exception:
+    except Exception as _e:
+        deg_add("实时价(新浪)", _e)
         _rt = None
     _quotes = (_rt or {}).get("quotes") if (_rt or {}).get("ok") else None
     _rt_active = bool(_quotes) and (_rt or {}).get("market_open") is True
@@ -2587,6 +2592,7 @@ def live_auction() -> dict:
 _td_cache = {"ts": 0, "data": None, "ver": None}
 
 
+@degraded_api
 def live_timing_dash() -> dict:
     """择时面板单 API 聚合（60s 缓存 + 数据源版本失效）：
     score/dims/regime_fit/style_state + spark 序列（regime 近12月 pos）+
@@ -2638,8 +2644,8 @@ def live_timing_dash() -> dict:
                         continue
             if _ths:
                 out["score_hist"] = _ths
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('择时分位序列(timing_history)', _deg_e)
         try:
             _sd = "data/factorpool/output"
             _ths2 = []
@@ -2652,8 +2658,8 @@ def live_timing_dash() -> dict:
                     continue
             if _ths2:
                 out["temp_hist"] = _ths2
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('情绪温度序列', _deg_e)
         try:
             _sd = "data/factorpool/output"
             _whs = []
@@ -2667,8 +2673,8 @@ def live_timing_dash() -> dict:
                     continue
             if _whs:
                 out["width_hist"] = _whs
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('行业宽度序列', _deg_e)
         try:
             _sd = "data/factorpool/output"
             _chs = []
@@ -2682,8 +2688,8 @@ def live_timing_dash() -> dict:
                     continue
             if _chs:
                 out["crowd_hist"] = _chs
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('拥挤度序列', _deg_e)
         try:
             _sd = "data/factorpool/output"
             _tf = sorted(glob.glob(_sd + "/market_emotion_temp*.json"),
@@ -2692,15 +2698,15 @@ def live_timing_dash() -> dict:
                 _tjj = json.loads(Path(_tf[-1]).read_text(encoding="utf-8"))
                 out["temp_components"] = _tjj.get("components", {})
                 out["temp_zone"] = _tjj.get("zone", "")
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('情绪温度原始序列', _deg_e)
         # 3) 日历窗口 + 未来预告（H16/H17）
         try:
             from data.calendar_hook import get_window, upcoming
             out["cal_win"] = get_window()
             out["cal_upcoming"] = upcoming(horizon_days=90)
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('月历窗口(calendar_hook)', _deg_e)
         # 4) CAL 月收益（#154：2月+5/11月+5/10月+3/1月4月12月-5）
         try:
             import datetime as _dt
@@ -2721,8 +2727,8 @@ def live_timing_dash() -> dict:
                           1: "1月弱月", 4: "4月弱月", 12: "12月弱月"}.get(_mon, ""),
                 "note": "CAL 月收益日历（2015-2026 实证：2月+4.89%/75% 春季躁动、1月-3.11%/25% 全年第二弱、4月-0.67%/33%、11月+3.9%/73%、10月+2.5%；CAL-4 12月小切大已推翻）" if _mb else "CAL 月收益日历：当前月无显著日历效应（中性）",
             }
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('季节性加分', _deg_e)
         # 5) 拥挤度/温度（外包 crowding 最新 + 快照温度）
         try:
             _cf = sorted(glob.glob("data/factorpool/output/crowding_*.json"),
@@ -2734,8 +2740,8 @@ def live_timing_dash() -> dict:
                     "zone": _cd.get("zone"), "n_crowded": _cd.get("n_crowded_stocks"),
                     "date": _cd.get("date"),
                 }
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('拥挤度原始序列', _deg_e)
         # 6) ★2026-08-13 跨日评分走势（timing_history 每日归档——"择时动起来"数据源）
         try:
             _th = sorted(glob.glob(str(BASE / "logs" / "timing_history_*.json")),
@@ -2745,8 +2751,8 @@ def live_timing_dash() -> dict:
                 out["score_series"] = _thd.get("score_series", [])
                 out["score_days"] = _thd.get("days", [])
                 out["level_series"] = _thd.get("level_series", [])
-        except Exception:
-            pass
+        except Exception as _deg_e:
+            deg_add('择时当日多次评估', _deg_e)
         _td_cache.update({"ts": _now, "data": out, "ver": _ver})
         return out
     except Exception as e:
@@ -2864,6 +2870,7 @@ def live_factor_dash() -> dict:
 _pd_cache = {"ts": 0, "data": None}
 
 
+@degraded_api
 def live_portal_dash() -> dict:
     """门户单 API 聚合（★#308 缓存 30s→300s：门户数据 18:30 数据链才更新，非实时；30s 太短导致频繁重算）：
     pools（5 池状态）+ timing（择时）+ chain（决策链）+ brief（简报）。页面一次 fetch 全渲染。"""
@@ -2873,36 +2880,36 @@ def live_portal_dash() -> dict:
     out = {"ok": True, "schema_version": "1.0", "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
     try:
         out["pools"] = live_pools()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('门户·五池', _deg_e)
     try:
         out["timing"] = live_timing_dash()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('门户·择时', _deg_e)
     try:
         out["chain"] = live_chain()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('门户·决策链', _deg_e)
     try:
         out["brief"] = live_brief()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('门户·简报', _deg_e)
     try:
         # ★2026-08-14 跨资产轮动防守信号（a_share_weak + global_rotation，因子池 P0 落地）
         _gr = BASE / "output" / "global_rotation.json"
         if _gr.exists():
             import json as _jgr
             out["global_rotation"] = _jgr.loads(_gr.read_text(encoding="utf-8"))
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('全球轮动防守信号', _deg_e)
     try:
         # ★2026-08-14 择时红绿灯（贪婪/观望/恐慌，系统性风险三档状态机）
         _tl = BASE / "output" / "traffic_light.json"
         if _tl.exists():
             import json as _jtl
             out["traffic_light"] = _jtl.loads(_tl.read_text(encoding="utf-8"))
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('择时红绿灯', _deg_e)
     try:
         # ★#347 数据日（顶层，供门户摘要条"数据日"显示——完整交易日门槛）
         from data.cache import DailyCache
@@ -2938,20 +2945,20 @@ def live_portal_dash() -> dict:
                 else:
                     _sem = f"最新完整交易日 {_td}"
             out["data_semantic"] = _sem
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('数据日(latest_trade_date)', _deg_e)
     try:
         # ★2026-08-14 数据即时性优化：下次计划运行（门户运行状态窗口数据源）
         from deck.system_live import _next_schedule
         out["next_schedule"] = _next_schedule()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('下次计划运行', _deg_e)
     try:
         # ★#347 API/数据源健康（各关键数据文件新鲜度——门户"当前 API 状态"）
         from deck.system_live import _api_health
         out["api_health"] = _api_health()
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('API 健康度', _deg_e)
     try:
         # ★#289 KPI 历史序列（sparkline 数据源）：从历史文件聚合最近 12 个时点的
         #   机会池 n / Pitch长 n / Pitch短 n（按文件名 mtime 排序取最新 12 个）
@@ -2971,11 +2978,11 @@ def live_portal_dash() -> dict:
                     _v = _fn(_d)
                     if _v is not None:
                         _ser.append(_v)
-                except Exception:
-                    pass
+                except Exception as _deg_e:
+                    deg_add('枢纽序列①', _deg_e)
             out["kpi_series"][_k] = _ser[-12:]
-    except Exception:
-        pass
+    except Exception as _deg_e:
+        deg_add('枢纽序列②', _deg_e)
     _pd_cache.update({"ts": _now, "data": out})
     return out
 

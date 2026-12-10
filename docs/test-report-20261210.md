@@ -257,3 +257,59 @@ python data/build_daily_close_pivot.py
 | 其余页面与 API | 1-9ms | 良好 |
 
 真实全量数据下的绝对耗时会高一个量级，`funnel` 与 `ranks` 冷启动值得加预热或落盘缓存。
+
+---
+
+# 第三轮：静默失败改造（接口降级可见化）
+
+第一轮把"能用的修好"，第二轮挖出根因层——**338 处 `except: pass` 让接口永远 200**，
+页面分不清「今天没机会」和「数据没跑」。本轮把关键链路的静默吞异常改成**显式降级**。
+
+## 一、机制（新增 `deck/err_hint.py`）
+
+```python
+@degraded_api                      # 装饰器：入口重置收集器 + 异常兜底 + 挂 degraded 字段
+def live_holdings():
+    try: ...
+    except Exception as e: deg_add("持仓名称/行业补全(stock_basic)", e)   # 记一段降级，不中断
+```
+
+- 正常：响应多两个字段 `degraded: [{part, error, hint}]` / `partial: true`（健康时 `partial: false`）
+- 整函数异常：返回 `{ok: false, error: <人话>, hint: <补数据指引>}`，**不再 500**
+- 线程安全（`threading.local`，deck_server 是多线程 HTTP）；
+  嵌套调用（门户 → 择时）时父接口自动带上子接口的降级项（递归深度计数，不互相清空）
+- 报错人话化收敛到一处：14 类常见缺失（`finance_report`/`hist_mv`/`stock_basic`/`daily_close.parquet`…）
+  → 具体到"跑哪个脚本"；`deck_server._sector_err` 也改为委托它，全站单一实现
+
+## 二、改造范围（33 处静默吞 → 显式降级，覆盖择时/持仓/机会池/门户）
+
+| 接口 | 改造点 | 段名（页面可见） |
+|---|---|---|
+| `/api/live/timing_dash` | 9 | 择时分位序列、情绪温度序列、行业宽度序列、拥挤度序列、月历窗口、季节性加分… |
+| `/api/live/holdings` | 7+2 | 持仓底表、持仓名称/行业补全(stock_basic)、行业敞口、现价/收益回填、**实时价(新浪)**… |
+| `/api/live/opp` | 6 | 机会池↔Pitch 同源标记、类型降权标记、策略标注卡片、每日信号、系统建议补位 |
+| `/api/live/portal_dash` | 11 | 门户·五池/择时/决策链/简报、全球轮动防守信号、择时红绿灯、API 健康度… |
+
+## 三、前端可见化
+
+- `ui_v2/core/render.js` 新增 `LW.render.degradedNote(d)`（统一渲染成一行橙色提示：
+  哪几段缺数据 + 人话原因 + 补数据指引）
+- `ui_v2/assets/app.css` 新增 `.deg-note` 样式
+- 接入 3 个关键页：**门户**（`#deg-slot`）、**Pitch 决策台**（三路数据源 `Promise.all` 的降级项合并）、**持仓页**
+
+## 四、验证
+
+| 验证项 | 结果 |
+|---|---|
+| 健康态不误报 | 4 个接口全部 `partial=false`、`degraded=[]` |
+| 故障注入：机会池数据源抛 `no such table: finance_report` | `ok=false` + 人话 + `hint`（原本静默空结构） |
+| 故障注入：`stock_basic` 打不开 | `partial=true`，仅「持仓名称/行业补全」一段降级，**持仓 15 条照常返回** |
+| 故障注入：装饰器嵌套 | 子段降级会被父接口一并带出，互不覆盖 |
+| 全量回归 | GET 127 项：通过 112 / 数据缺失降级 3 / 遗留 404 共 7；12 个页面脚本全 OK |
+| 字段契约对拍 | 依然 0 真实缺口（新增的 3 个 `forEach` 是 `Promise.all` 数组方法，已在审计脚本里排除） |
+
+## 五、未改造的部分（有意保留）
+
+`deck/live_api.py` 其余 70+ 处、`factors/opportunities/scan.py` 31 处等**非聚合计算内部**的
+`except: pass` 保持原样——它们多为可选增强（配色/排序/单因子兜底），改成降级只会刷屏。
+判断标准：**数据源级依赖**（读文件、读库、取行情）才记降级；**展示级增强**保持静默。

@@ -81,6 +81,9 @@
 <div class="v2-wrap">
   <div class="v2-h"><span class="bar"></span><h1>门户</h1><span class="sub">市场环境 · 择时 · 持仓全景</span></div>
 
+  <!-- ★降级提示：门户各段数据源缺失时明确告知（后端 degraded[] 驱动） -->
+  <div id="deg-slot"></div>
+
   <!-- 今日摘要条 -->
   <div class="v2-summary anim-fade-in-up" id="summary-box">
     <span class="mini" style="opacity:.6"> 加载今日摘要…</span>
@@ -184,6 +187,9 @@
   // 门户 1 API 聚合（★#347 封装 loadPortal，60s 轮询）
   function loadPortal() {
   LW.api.get('/api/live/portal_dash').then(function (d) {
+    // ★降级可见：门户聚合的任一子段（择时/五池/决策链/简报/轮动/红绿灯）缺数据都会带 degraded[]
+    var _slot = document.getElementById('deg-slot');
+    if (_slot) _slot.innerHTML = LW.render.degradedNote(d);
     var tm = (d.timing && d.timing.timing) || {};
     var dd = d.data_date || (d.brief && d.brief.date) || (tm && tm.date) || '—';
 

@@ -47,6 +47,7 @@
   <!-- regime + 净值 -->
   <div class="v2-card anim-fade-in-up" style="margin-top:14px">
     <h2> 组合净值 <span class="tag">perf.nav vs 基准 · 60s 自动刷新</span></h2>
+    <div id="deg-slot"></div>
     <div id="regime-box" class="mini" style="color:var(--muted);margin-bottom:6px"> 加载市场环境…</div>
     <div class="nav-wrap" id="nav-wrap"><span class="mini" style="opacity:.5">净值数据积累中（T+1 起逐日填充）</span></div>
     <div class="mini" id="perf-sub" style="color:var(--muted);margin-top:4px"></div>
@@ -133,6 +134,9 @@
 
   function loadAll() {
     LW.api.get('/api/live/holdings').then(function (d) {
+      // ★降级可见：数据源缺失时后端返回 degraded[]，这里直接提示（不再静默渲染成 —）
+      var degBox = document.getElementById('deg-slot');
+      if (degBox) degBox.innerHTML = LW.render.degradedNote(d);
       var pf = d.portfolio || {};
       var pnl = d.pnl || {};
       var pr = d.position_risk || {};

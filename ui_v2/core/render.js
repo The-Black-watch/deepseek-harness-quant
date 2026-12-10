@@ -139,6 +139,26 @@
 
   // ★#401 KPI 数字 count-up 滚动（expo-out 缓动，2s；prefers-reduced-motion 降级直显）
   // ★#405 自动前缀/后缀提取：支持 "+5.67%"、"123.45 万"、"1,234 只" 等带符号/单位格式
+  /* degradedNote(d) — 接口降级提示（后端 partial 字段驱动）
+     后端在数据源缺失时不再静默吞异常，而是返回 degraded:[{part,error,hint}]，
+     这里统一渲染成一行可见提示：哪几段缺数据 + 人话原因。无降级返回 ''。 */
+  function degradedNote(d, opts) {
+    var deg = (d && d.degraded) || [];
+    if (!deg.length) return '';
+    opts = opts || {};
+    var parts = [];
+    for (var i = 0; i < deg.length; i++) {
+      var it = deg[i] || {};
+      var label = it.part || '未命名段';
+      if (parts.indexOf(label) < 0) parts.push(label);
+    }
+    var detail = deg[0] || {};
+    var msg = detail.error ? ('：' + detail.error) : '';
+    var hint = detail.hint ? ('　→ ' + detail.hint) : '';
+    return '<div class="deg-note" title="' + String((detail.error || '') + ' ' + (detail.hint || '')).replace(/"/g, '') + '">' +
+      '<b>⚠ 部分数据缺失</b>（' + parts.join('、') + '）' + msg + hint + '</div>';
+  }
+
   function countUp(el, val, opts) {
     if (!el) return;
     opts = opts || {};
@@ -175,5 +195,5 @@
     otypeClass: otypeClass, loadEnums: loadEnums, otypeCN: otypeCN, familyCN: familyCN, categoryCN: categoryCN,
     riskFlagCN: riskFlagCN,
     dimColor: dimColor, dimWeight: dimWeight, styleColor: styleColor, techDimColor: techDimColor,
-    techDimWeight: techDimWeight, stripEmoji: stripEmoji, countUp: countUp };
+    techDimWeight: techDimWeight, stripEmoji: stripEmoji, countUp: countUp, degradedNote: degradedNote };
 })(window);
