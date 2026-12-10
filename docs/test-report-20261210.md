@@ -565,3 +565,72 @@ def live_holdings():
 
 GET 123 有效项全部通过（113 通过 + 3 数据缺失降级 + 6 遗留 404 + 5 跳过重接口）；
 12 页脚本 0 报错；`/factors` 200。
+
+---
+
+# 第七轮：B 方案落地 —— 相关性 / 生命周期本地自建
+
+用户选择 B（本地自建，不接外部因子池管线）。目标：把因子页那两个**永久空白**的 Tab 用本地行情算出来。
+
+## 一、共用数据层 `data/factor_panel_local.py`
+
+```
+load_panels()     读 bars.db（双库合并、qfq、剔除前缀式代码）→ {字段: 日期×股票 宽表}
+                  · 残缺日剔除（当日股票数 <200 的日子不入面板）
+                  · 实测：470 日 × 5224 只，9.5s
+compute_factors() 向量化算 20 个因子（3.5s）
+month_ends()      月末交易日列表
+```
+
+因子库（20 个，全部"越大越强"的定义，不预设方向）：
+`mom_20/60/120`、`reversal_5`、`lowvol_60`、`downside_vol_60`、`atr_20`、`near_high_250`、
+`ma_diff_50/200`、`trend_slope_20`、`vol_ratio_20`、`vol_std_20`、`amihud_20`、
+`turn_20`、`turn_std_20`、`turn_mid_prox`、`max_ret_20`、`skew_20`、`kurt_20`、`rps_120`
+
+## 二、相关性 `data/build_factor_corr.py`
+
+日频横截面 Spearman 秩相关，取**近 N 日（默认 20）均值**（单日易受极端行情干扰），
+输出与页面同构的 `factor_corr_*.json`（factors / matrix / period / method / high_pairs）。
+
+实测（2026-12-10，20 个因子，14.2s）：
+
+```
+高冗余对(|corr|≥0.6) 29 个
+  mom_60 × trend_slope_20   = 0.918   ← 同期动量的两种算法，可去其一
+  atr_20 × lowvol_60        = 0.898   ← 都是波动率族
+  ma_diff_200 × near_high_250 = -0.881
+  turn_20 × turn_std_20     = -0.880
+```
+
+## 三、生命周期 `data/build_factor_lifecycle.py`
+
+```
+① 日频 IC  = 因子横截面 vs **次日收益**的 Spearman 秩相关（T+1，无前视）
+② 月末采样：取近 120 个交易日的 IC → ICIR120 = mean(IC)/std(IC)（未年化，与因子池 health CSV 口径一致）
+③ 相位：近 3 月 ICIR120 斜率 >+0.05 = 增强 / <-0.05 = 衰减 / 其余稳定
+④ 输出 factor_lifecycle_*.json（factors{name:{series,latest,slope_3m,phase}}）
+```
+
+实测（486 日 × 5224 只，14 个月末，90s）：
+
+```
+相位：增强 1 / 衰减 7 / 稳定 12
+ICIR120 最强：turn_std_20 0.27、turn_mid_prox 0.26、lowvol_60 0.20、atr_20 0.19
+衰减最快：kurt_20 -0.14、skew_20 -0.08、vol_ratio_20 -0.07
+```
+
+> 注意：行情窗口只有 ~2 年，序列偏短，相位仅供参考（脚本会在 `caveat` 字段如实标注）。
+
+## 四、页面与状态面板
+
+- 两个 Tab 已从「未接入」变成「仅展示」并渲染真数据（实测抓取页面文本：
+  生命周期 20 个因子各带 最新 ICIR + 近3月斜率；相关性 20×20 热力图 + 44 对 |corr|>0.4）
+- 契约 `config/factor_ui_map.yaml` 同步：source 指向 `data/factorpool/output/ui_data/`（API 实际读取目录）、
+  needs 改为「跑本地脚本」
+- **已接入每日链**（`dev_auto.run_update` 步骤 8.675）：收盘更新后自动重建，
+  不会再像外部管线那样"缺文件就永久空白"
+
+## 五、回归
+
+GET 123 有效项全通过（113 通过 + 3 数据缺失降级 + 6 遗留 404 + 5 跳过）；
+12 页脚本 0 报错；浅色主题审计 0 低对比 / 0 深色块。
