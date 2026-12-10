@@ -819,6 +819,22 @@ def run_update():
         log("因子生命周期: " + (_fl2[-1] if _fl2 else f"rc={_flc.returncode}"))
     except Exception as e:
         log(f"因子相关性/生命周期失败: {e}")
+    # 8.676) ★2026-12-10 因子页治理块（用途分层/分级预警/FRC 排雷/风格轮动）+ 推荐质量
+    #   风格轮动会直接改扫描权重（boost×1.2/trim×0.8），必须每日刷新
+    try:
+        import subprocess as _sp_fu
+        _fu = _sp_fu.run(
+            [sys.executable, "-X", "utf8", str(BASE / "data" / "build_factor_ui_data.py")],
+            capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
+        _fu_l = [l for l in (_fu.stdout or "").splitlines() if "风格轮动" in l or "完成" in l]
+        log("因子治理块: " + (_fu_l[-1] if _fu_l else f"rc={_fu.returncode}"))
+        _fp = _sp_fu.run(
+            [sys.executable, "-X", "utf8", str(BASE / "data" / "build_factor_perf_local.py"), "--min-samples", "2"],
+            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+        _fp_l = [l for l in (_fp.stdout or "").splitlines() if "建库完成" in l]
+        log("推荐质量(本地): " + (_fp_l[-1] if _fp_l else f"rc={_fp.returncode}"))
+    except Exception as e:
+        log(f"因子治理块/推荐质量失败: {e}")
     # 8.68) ★2026-08-13 用户需求#273：unified.db 整合库重建（资产清单 + 数据链路 + 因子业绩统一查询）
     try:
         import subprocess as _sp_ud

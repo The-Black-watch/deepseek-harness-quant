@@ -281,12 +281,21 @@ def main():
     if OLD_FP.exists():
         old = ro_connect(str(OLD_FP))
         for tbl in ("factor_pitch", "factor_agg"):
-            cols = [r[1] for r in old.execute(f"PRAGMA table_info({tbl})").fetchall()]
-            if not cols:
+            src_cols = [r[1] for r in old.execute(f"PRAGMA table_info({tbl})").fetchall()]
+            if not src_cols:
+                continue
+            # ★2026-12-10 修复：目标表是精简 schema（6/7 列），源表可能是完整 16 列
+            #   → 原 `INSERT INTO tbl VALUES (16 个占位)` 直接报 "has 6 columns but 16 values"。
+            #   改为只迁移两边都有的列（列名对齐）。
+            tgt_cols = [r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()]
+            use = [c for c in src_cols if c in tgt_cols]
+            if not use:
                 continue
             con.execute(f"DELETE FROM {tbl}")
-            for row in old.execute(f"SELECT * FROM {tbl}"):
-                con.execute(f"INSERT INTO {tbl} VALUES ({','.join('?'*len(cols))})", row)
+            sel = ", ".join(use)
+            ins = ", ".join("?" * len(use))
+            for row in old.execute(f"SELECT {sel} FROM {tbl}"):
+                con.execute(f"INSERT INTO {tbl} ({sel}) VALUES ({ins})", row)
         old.close()
     n_fp = con.execute("SELECT COUNT(*) FROM factor_pitch").fetchone()[0]
     # ★2026-08-14 Phase2：基础整合层

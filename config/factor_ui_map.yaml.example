@@ -11,9 +11,9 @@ sections:
   # ---------- 净化 Tab（来源：data/factorpool/output/*.json，外部因子池管线产出）----------
   usage:
     name: 因子使用覆盖
-    source: data/factorpool/output/factor_usage_*.json
+    source: data/factorpool/output/ui_data/factor_usage_*.json
     drives_decision: false
-    needs: 外部因子池管线产出 factor_usage_*.json
+    needs: 跑 python data/build_factor_ui_data.py
   lifecycle:
     name: 因子生命周期
     source: data/factorpool/output/ui_data/factor_lifecycle_*.json
@@ -27,20 +27,20 @@ sections:
     note: 本地自建矩阵；高冗余对(|corr|≥0.6)供人工去冗余，暂不自动改权重
   frc_rules:
     name: FRC 挖掘规则
-    source: data/factorpool/output/frc_mine_rules_*.json
+    source: data/factorpool/output/ui_data/frc_mine_rules_*.json
     drives_decision: false
-    needs: 外部因子池管线产出 frc_mine_rules_*.json
+    needs: 跑 python data/build_factor_ui_data.py
   alert_rules:
     name: 分级预警规则
-    source: data/factorpool/output/factor_alert_rules_*.json
+    source: data/factorpool/output/ui_data/factor_alert_rules_*.json
     drives_decision: false
-    needs: 外部因子池管线产出 factor_alert_rules_*.json
+    needs: 跑 python data/build_factor_ui_data.py
   style_rotation:
     name: 风格轮动
-    source: data/factorpool/output/factor_style_rotation_*.json
+    source: data/factorpool/output/ui_data/factor_style_rotation_*.json
     drives_decision: true
-    needs: 外部因子池管线产出 factor_style_rotation_*.json
-    note: 直接改扫描权重：当前风格 boost ×1.2 / trim ×0.8（缺文件时增强不生效）
+    needs: 跑 python data/build_factor_ui_data.py --only style
+    note: 本地自建（近 N 日风格代表因子 IC 判定）；boost ×1.2 / trim ×0.8 直接改扫描权重
 
   # ---------- 各 Tab 主体 ----------
   tab_purify:

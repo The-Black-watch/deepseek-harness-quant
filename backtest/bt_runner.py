@@ -123,23 +123,58 @@ def _q(sql, db, params=()):
         raise FileNotFoundError(
             f"缺少数据文件 {db} —— 回测需要 bars.db（行情）+ hist_mv.db（流通市值）。"
             "先跑 data/build_hist_mv.py / data/build_unified_db.py，或使用演示数据模式")
-    con = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True)
+    # ★2026-12-10：原来用 immutable=1，在数据更新正在写库时会读到半成品镜像
+    #   （database disk image is malformed）→ 回测股票池空。改用全站统一的 ro_connect。
+    from data.db import ro_connect
+    con = ro_connect(str(db), timeout=20)
     try:
         return con.execute(sql, params).fetchall()
     finally:
         con.close()
 
 
+_UNIVERSE_NOTE = {"src": "", "note": ""}
+
+
 def _load_pool(stocks):
-    # ★修复：市值库月份硬编码 '2020-12'（该月缺失时直接空池）→ 退回库内最新可用月份
-    rows = _q("SELECT code, circ_mv FROM hist_mv WHERE month='2020-12'", f"{CACHE}/hist_mv.db")
-    if not rows:
-        rows = _q("SELECT code, circ_mv FROM hist_mv "
-                  "WHERE month=(SELECT MAX(month) FROM hist_mv)", f"{CACHE}/hist_mv.db")
-    if not rows:
-        raise ValueError(f"{CACHE}/hist_mv.db 的 hist_mv 表为空——先跑 data/build_hist_mv.py 建市值库")
-    top = sorted(rows, key=lambda r: -(r[1] or 0))[:stocks * 3]
-    codes = [r[0] for r in top]
+    """股票池。**市值库缺失时自动退回「流动性宇宙」**（近 60 日成交额 TopN）
+
+    说明：市值为市值加权/分域权重的依据；没有 hist_mv.db 时用成交额近似「可交易性」，
+    能跑通 T+1 开盘执行的完整回测链路，但宇宙口径要在报告里披露（见 _UNIVERSE_NOTE）。
+    """
+    import os as _os
+    mv_db = f"{CACHE}/hist_mv.db"
+    codes = []
+    if _os.path.exists(mv_db):
+        try:
+            # ★修复：市值库月份硬编码 '2020-12'（该月缺失时直接空池）→ 退回库内最新可用月份
+            rows = _q("SELECT code, circ_mv FROM hist_mv WHERE month='2020-12'", mv_db)
+            if not rows:
+                rows = _q("SELECT code, circ_mv FROM hist_mv "
+                          "WHERE month=(SELECT MAX(month) FROM hist_mv)", mv_db)
+        except Exception:
+            rows = []
+        if rows:
+            top = sorted(rows, key=lambda r: -(r[1] or 0))[:stocks * 3]
+            codes = [r[0] for r in top]
+            _UNIVERSE_NOTE.update({"src": "hist_mv(流通市值)", "note": "按流通市值取最大 TopN"})
+    if not codes:
+        # ---- 回退：流动性宇宙（成交额近似规模/可交易性）----
+        try:
+            last_day = _q("SELECT MAX(date) FROM daily_bar WHERE adjust='qfq'", f"{CACHE}/bars.db")[0][0]
+            rows = _q("SELECT code, SUM(amount) AS amt FROM daily_bar WHERE adjust='qfq' "
+                      "AND date>=date(?,'-90 day') AND date<=? AND amount IS NOT NULL "
+                      "GROUP BY code ORDER BY amt DESC LIMIT ?", f"{CACHE}/bars.db",
+                      (last_day, last_day, stocks * 3))
+        except Exception:
+            rows = []
+        codes = [r[0] for r in rows]
+        _UNIVERSE_NOTE.update({
+            "src": "amount(近90日成交额)",
+            "note": "缺 hist_mv.db → 用近 90 日累计成交额近似「大市值/可交易」TopN（口径已披露）",
+        })
+    if not codes:
+        raise ValueError(f"股票池为空：既无 {mv_db}，bars.db 也取不到成交额（先跑数据更新）")
     if not codes:
         return []
     ph = ",".join("?" * len(codes))
@@ -410,7 +445,16 @@ def run_backtest(strategy="tech3", topn=5, stocks=300, start="2021-01-01", end="
     key = f"{strategy}_t{topn}_s{n_stocks}_{start}_{end}".replace("-", "")
     title = f"{meta['name']}Top{topn}"
     category = meta["category"]
-    verdict = "有效" if metrics["annual_return"] >= 0 else "无效"
+    # ★2026-12-10：结论分级按 .dsh/skills/backtest-acceptance 口径
+    #   有效 = 年化>0 且 夏普>0.5；观察 = 年化>0 但夏普≤0.5；无效 = 年化≤0
+    _ann = metrics.get("annual_return") or 0.0
+    _shp = metrics.get("sharpe")
+    if _ann <= 0:
+        verdict = "无效"
+    elif _shp is not None and _shp > 0.5:
+        verdict = "有效"
+    else:
+        verdict = "观察"
     pfull = {"name": title, "strategy": strategy, "topn": topn, "stocks": n_stocks,
              "start": start, "end": end}
     slug = f"{strategy}_t{topn}_s{n_stocks}"
@@ -430,7 +474,8 @@ def run_backtest(strategy="tech3", topn=5, stocks=300, start="2021-01-01", end="
         "bench_nav": [round(float(v), 4) for v in bench_nav.values],
         "excess_nav": [round(float(v), 4) for v in excess_nav.values],
         "params": {"strategy": strategy, "topn": topn, "stocks": n_stocks,
-                   "start": start, "end": end},
+                   "start": start, "end": end,
+                   "universe": _UNIVERSE_NOTE.get("src"), "universe_note": _UNIVERSE_NOTE.get("note")},
         "elapsed_s": round(time.time() - t0, 2),
         "archived": True, "key": key,
     }
