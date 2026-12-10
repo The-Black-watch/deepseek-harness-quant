@@ -186,7 +186,7 @@ def run_misc():
             continue
         try:
             df = ak.stock_fhps_detail_em(symbol=num)
-            data = df.to_dict("records") if len(df) else []
+            data = json.loads(df.to_json(orient="records", force_ascii=False)) if len(df) else []
             con.execute("INSERT OR REPLACE INTO fhps VALUES(?,?,?)",
                         (code, json.dumps(data, ensure_ascii=False, separators=(",", ":")),
                          time.strftime("%Y-%m-%d")))

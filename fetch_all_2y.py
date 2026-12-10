@@ -88,18 +88,18 @@ def load_universe():
 
 def already_done(code, end_date):
     """断点续传：直接查 daily_bar 实际数据（bar_meta 不可靠——本轮实测下载成功但 meta 未落）。
-    判定标准：该股在 [目标年-06-01 ~ end_date] 窗口内已有行情行，即该年历史已补齐（窗口随 end_date 自适应）。
+    判定标准：该股在 [START ~ end_date] 区间内已有 >=150 行行情（按行数计数，防部分月份数据误判已完成）。
     ★code 参数为前缀式 'SH.600059'，库内为后缀式 '600059.SH'，需转换。"""
     try:
         import sqlite3
         # 前缀式 'SH.600059' → 后缀式 '600059.SH'
         _suf, _num = code.split(".")
         code = f"{_num}.{_suf}"
-        win_start = f"{end_date[:4]}-06-01"
         con = sqlite3.connect(DB_PATH)
         row = con.execute(
-            "SELECT 1 FROM daily_bar WHERE code=? AND date>=? AND date<=? LIMIT 1",
-            (code, win_start, end_date)).fetchone()
+            "SELECT 1 FROM daily_bar WHERE code=? AND date>=? AND date<=? "
+            "GROUP BY code HAVING COUNT(*)>=150 LIMIT 1",
+            (code, START, end_date)).fetchone()
         con.close()
         return bool(row)
     except Exception:
