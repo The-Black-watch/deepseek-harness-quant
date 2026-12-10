@@ -36,7 +36,12 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 BARS_DB = r"data/cache/bars.db"
-QD_DB = r"data/cache/finance_quality.db"
+try:
+    from data.paths import cache_db as _cache_db
+except Exception:
+    def _cache_db(n):
+        return Path("data") / "cache" / n
+QD_DB = str(_cache_db("finance_quality.db"))
 BASIC_DB = r"data/cache/stock_basic.db"
 
 TYPE_CN = {

@@ -232,6 +232,16 @@ def run(B):
     else:
         rec("import/install 有效安装", False, "assets/list 未返回 skill")
 
+    # ---------- 10b. 外部数据导入（收件箱 → 标准库表） ----------
+    code, o, _ = call(B, "/api/import/data", "POST", {})
+    rec("import/data 空收件箱 → 200 且无文件",
+        code == 200 and isinstance(o, dict) and o.get("ok") is True and o.get("n_files") == 0,
+        f"{code} {str(o)[:160]}")
+    _, st, _ = call(B, "/api/live/import_status")
+    rec("import_status 返回 6 类目标表契约",
+        isinstance(st, dict) and len(st.get("targets") or []) >= 6 and "inbox_files" in st,
+        f"{len((st or {}).get('targets') or [])} targets")
+
     # ---------- 11. 反代 HARNESS ----------
     code, o, _ = call(B, "/api/proxy/")
     rec("proxy/ → 200（同源反代通）", code == 200 and "_err" not in o, f"got {code}")

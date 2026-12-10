@@ -43,8 +43,13 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
 
-QD_DB = r"data/cache/finance_quality.db"
-FIN_DB = r"data/cache/finance.db"
+try:
+    from data.paths import cache_db as _cache_db
+except Exception:      # 独立脚本直跑（无包上下文）
+    def _cache_db(n):
+        return BASE / "data" / "cache" / n
+QD_DB = str(_cache_db("finance_quality.db"))
+FIN_DB = str(_cache_db("finance.db"))
 OUT = BASE / "logs" / "beneish_report.json"
 
 # 阈值（需求指定）
@@ -62,11 +67,15 @@ def _conn(db):
 
 def _latest_two_periods() -> list:
     """quality 表最新两个覆盖期（最新期覆盖≥1000 才作为 cur；否则用覆盖最全两期）"""
-    con = _conn(QD_DB)
-    rows = con.execute(
-        "SELECT period, COUNT(*) FROM quality WHERE period < '2026-07-01' "
-        "GROUP BY period ORDER BY period DESC").fetchall()
-    con.close()
+    try:
+        con = _conn(QD_DB)
+        rows = con.execute(
+            "SELECT period, COUNT(*) FROM quality WHERE period < '2026-07-01' "
+            "GROUP BY period ORDER BY period DESC").fetchall()
+        con.close()
+    except Exception as e:      # 库/表不存在（未导入财务数据）→ 降级，不抛给调用方
+        print(f"[beneish] quality 表不可用：{e}")
+        return []
     if not rows:
         return []
     if rows[0][1] >= 1000:
@@ -80,11 +89,15 @@ def _load_quality(period: str) -> dict:
     """period → {code: {gp, liab, cfo, roe}}（脏数据防御：liab>1.5 或 |gp|>1.0 跳过）"""
     if not period:
         return {}
-    con = _conn(QD_DB)
-    rows = con.execute(
-        "SELECT code, gp_margin, liability_to_asset, cfo_to_np, roe_avg FROM quality WHERE period=?",
-        (period,)).fetchall()
-    con.close()
+    try:
+        con = _conn(QD_DB)
+        rows = con.execute(
+            "SELECT code, gp_margin, liability_to_asset, cfo_to_np, roe_avg FROM quality WHERE period=?",
+            (period,)).fetchall()
+        con.close()
+    except Exception as e:
+        print(f"[beneish] quality 读取失败：{e}")
+        return {}
     d = {}
     for code, gp, liab, cfo, roe in rows:
         if (liab is not None and liab > 1.5) or (gp is not None and abs(gp) > 1.0):
@@ -95,12 +108,19 @@ def _load_quality(period: str) -> dict:
 
 def _load_fin_sgi() -> dict:
     """finance.db 最新期 sq_rev_yoy → {code6: sgi}；无同比则用 sq_revenue 相邻期比"""
-    con = _conn(FIN_DB)
-    period = con.execute("SELECT MAX(period) FROM finance_report").fetchone()[0]
-    rows = con.execute(
-        "SELECT code, sq_rev_yoy, sq_revenue FROM finance_report WHERE period=?",
-        (period,)).fetchall()
-    con.close()
+    try:
+        con = _conn(FIN_DB)
+        period = con.execute("SELECT MAX(period) FROM finance_report").fetchone()[0]
+        if not period:
+            con.close()
+            return {}
+        rows = con.execute(
+            "SELECT code, sq_rev_yoy, sq_revenue FROM finance_report WHERE period=?",
+            (period,)).fetchall()
+        con.close()
+    except Exception as e:
+        print(f"[beneish] finance_report 不可用（SGI 项缺省）：{e}")
+        return {}
     sgi = {}
     for code, yoy, rev in rows:
         code6 = str(code)[:6]

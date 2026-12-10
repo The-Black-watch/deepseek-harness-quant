@@ -4,7 +4,8 @@ import os, sys
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 BASE = Path(__file__).resolve().parent
-os.environ["LWQUANT_CACHE_DIR"] = str(BASE / "data" / "demo")
+# 默认演示数据目录；已显式指定（测试隔离 / 生产真实数据目录）时不覆盖
+os.environ.setdefault("LWQUANT_CACHE_DIR", str(BASE / "data" / "demo"))
 sys.path.insert(0, str(BASE)); sys.path.insert(0, str(BASE / "deck"))
 from deck.deck_server import Handler
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8787

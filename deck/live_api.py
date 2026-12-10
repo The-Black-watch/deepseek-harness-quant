@@ -3430,5 +3430,54 @@ def live_wufu_rotation() -> dict:
     return out
 
 
+# ---------------------------------------------------------------- 外部文件导入通道
+
+@degraded_api
+def live_import_status() -> dict:
+    """外部文件导入：契约 / 收件箱 / 各目标表覆盖 / 上次导入报告
+
+    ★ 面板"缺数据"的解法：用户手上有 Tushare 积分包、券商 CSV、自制 Excel 时，
+      不必等 token，丢进 data/inbox/ 即可点亮 beneish / sim_tracks / 估值维度等。
+    """
+    from data import import_external as _ie
+    d = _ie.status()
+    # 下游解锁状态（导入后哪些面板真的会亮 —— 由数据本身判定，不写死）
+    unlock = []
+    for t in d.get("targets") or []:
+        unlock.append({
+            "target": t.get("target"),
+            "label": t.get("label"),
+            "state": t.get("state"),
+            "rows_desc": t.get("rows_desc"),
+            "effects": t.get("effects") or [],
+            "ready": bool(t.get("exists")),
+            "source_hint": t.get("source_hint"),
+        })
+    d["unlock"] = unlock
+    d["ready_targets"] = [u["target"] for u in unlock if u["ready"]]
+    d["pending_targets"] = [u["target"] for u in unlock if not u["ready"]]
+    return d
+
+
+def live_import_run(files: list = None) -> dict:
+    """执行导入（收件箱全量，或指定文件名子集）→ 导入报告
+
+    安全：只读收件箱目录、只写契约里声明过的表（config/import_targets.yaml）；
+          不接受客户端传路径，避免任意文件读写。
+    """
+    deg_reset()
+    from data import import_external as _ie
+    out = _ie.import_inbox(dry=False)
+    if files:
+        keep = {str(x) for x in files}
+        out["files"] = [f for f in out["files"] if f.get("name") in keep]
+        ok = [f for f in out["files"] if f.get("ok")]
+        out["n_ok"] = len(ok)
+        out["rows_written"] = sum(int((f.get("stats") or {}).get("rows_written") or 0) for f in ok)
+        out["targets_hit"] = sorted({f["target"] for f in ok if f.get("target")})
+    out["degraded"] = deg_list()
+    return out
+
+
 if __name__ == "__main__":
     print(json.dumps(live_pools(), ensure_ascii=False, indent=1)[:400])

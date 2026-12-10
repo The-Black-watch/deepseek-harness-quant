@@ -29,7 +29,12 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
 
-QD_DB = Path(r"data/cache/finance_quality.db")
+try:
+    from data.paths import cache_db as _cache_db
+except Exception:
+    def _cache_db(n):
+        return Path("data") / "cache" / n
+QD_DB = Path(_cache_db("finance_quality.db"))
 
 
 def _load(code):

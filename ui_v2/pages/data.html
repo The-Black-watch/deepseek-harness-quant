@@ -69,6 +69,14 @@
     <div id="lineage-box" style="margin-top:6px"> 加载中…</div>
   </div>
 
+  <!-- 外部文件导入（不联网也能补数据） -->
+  <div class="v2-card anim-fade-in-up d3" style="margin-top:14px">
+    <h2> 外部文件导入 <span class="tag">丢文件进 data/inbox/ → 一键入库（csv / xlsx / parquet / json）</span></h2>
+    <div id="imp-head" class="mini" style="margin:4px 0 8px"> 加载中…</div>
+    <div id="imp-files"> 加载中…</div>
+    <div id="imp-targets" style="margin-top:10px"> 加载中…</div>
+  </div>
+
   <div class="mini" style="text-align:center;margin-top:18px;opacity:.7"><span class="dsq-brand">Deepseek HARNESS Quant</span><span style="color:var(--muted)"> · 作者：LW </span><span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e4e6ef;border:1px solid #e8eaf1;box-shadow:0 2px 6px rgba(0,0,0,.5)"><svg class="cat-stroll" width="22" height="22" viewBox="0 0 24 24" fill="none"><path class="cat-tail" d="M14.5 17.5c3.2.6 5.2-1.2 5.6-3.8" stroke="#111" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.4 6.8L6 2.8l3.6 2.6M16.6 6.8L18 2.8l-3.6 2.6" fill="#111" stroke="#111" stroke-width="1"/><circle cx="10.5" cy="9.5" r="4.4" fill="#111"/><ellipse cx="11" cy="16" rx="6" ry="4.4" fill="#111"/><circle cx="8.8" cy="9.2" r="0.9" fill="#16a34a"/><circle cx="12.2" cy="9.2" r="0.9" fill="#16a34a"/><path d="M5.8 10.2h-2.6M6.4 11.6L4 12.8M18.2 10.2h-2.6M17.6 11.6l2.4 1.2" stroke="#555" stroke-width="0.7" stroke-linecap="round"/></svg></span><span style="opacity:.5"> · 数据底座 unified.db · 因子实测影响 Pitch 优先级</span></div>
 </div>
 
@@ -221,6 +229,73 @@
     document.getElementById('lineage-box').innerHTML = lin || '<div class="mini" style="opacity:.6">无链路数据</div>';
   }).catch(function (e) {
     document.getElementById('tables-box').innerHTML = '<div class="mini" style="color:var(--red)"> ' + e + '</div>';
+  });
+
+  // ★外部文件导入（不联网也能补数据：收件箱 → 识别 → 规范化 → 入库）
+  function kb(n) { return n != null ? (n > 1024 * 1024 ? (n / 1048576).toFixed(1) + 'MB' : (n / 1024).toFixed(1) + 'KB') : '—'; }
+  function renderImport(box, d, rep) {
+    var up = d.unlock || [];
+    var ready = up.filter(function (x) { return x.ready; }).length;
+    document.getElementById('imp-head').innerHTML =
+      '<b>' + ready + '/' + up.length + '</b> 个目标表已就绪 · 缓存目录 <code>' + R._f(d.cache_dir) + '</code>' +
+      ' · 收件箱 <code>' + R._f(d.inbox) + '</code> · 支持 ' + (d.supported_ext || []).join(' ') +
+      ' · 契约 <code>' + R._f((d.spec || '').split('/').pop()) + '</code>';
+
+    var fs = d.inbox_files || [];
+    var fHtml = '<div class="db-sec"><h3>收件箱（' + fs.length + ' 个文件）</h3>' +
+      (fs.length ? '<table><thead><tr><th>文件</th><th style="text-align:right">大小</th><th>修改时间</th></tr></thead><tbody>' +
+        fs.map(function (f) {
+          return '<tr><td><b>' + R._f(f.name) + '</b></td><td class="td-num">' + kb(f.size) + '</td><td class="td-num">' + R._f(f.mtime) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '') +
+      '<div style="margin-top:8px"><button class="btn" id="imp-run"' + (fs.length ? '' : ' disabled style="opacity:.5"') + '>扫描并导入</button>' +
+      ' <span class="mini" id="imp-msg" style="margin-left:8px;color:var(--muted)">' +
+      (fs.length ? '点一下入库（按主键 INSERT OR REPLACE，重复导入不会产生重复行）' : '把文件复制到上面的收件箱目录，刷新本页即可') +
+      '</span></div></div>';
+    document.getElementById('imp-files').innerHTML = fHtml;
+
+    var tHtml = '<table><thead><tr><th>目标</th><th>状态</th><th>当前覆盖</th><th>导入后解锁</th><th>建议来源</th></tr></thead><tbody>' +
+      up.map(function (t) {
+        var st = t.ready
+          ? '<span style="color:var(--green);font-weight:600">' + R._f(t.state) + '</span>'
+          : '<span style="color:var(--orange,#f59e0b);font-weight:600">' + R._f(t.state) + '（缺数据源）</span>';
+        return '<tr><td><b>' + R._f(t.target) + '</b><div class="mini" style="color:var(--muted)">' + R._f(t.label) + '</div></td>' +
+          '<td>' + st + '</td><td class="td-num">' + R._f(t.rows_desc) + '</td>' +
+          '<td class="mini">' + (t.effects || []).join(' · ') + '</td>' +
+          '<td class="mini" style="color:var(--muted);max-width:260px">' + R._f(t.source_hint).slice(0, 120) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    document.getElementById('imp-targets').innerHTML =
+      '<div class="db-sec"><h3>目标表（契约驱动 · config/import_targets.yaml）</h3>' + tHtml + '</div>' +
+      (rep ? '<div class="db-sec"><h3>上次导入</h3><div class="mini">' +
+        R._f((rep.ts || '').replace(/_/g, ' ')) + ' · 文件 ' + (rep.n_files || 0) + ' 个 · 成功 ' + (rep.n_ok || 0) +
+        ' · 写入 ' + (rep.rows_written || 0) + ' 行 · 目标 ' + ((rep.targets_hit || []).join('、') || '—') + '</div></div>' : '');
+
+    var btn = document.getElementById('imp-run');
+    if (btn && fs.length) {
+      btn.onclick = function () {
+        btn.disabled = true;
+        btn.textContent = '导入中…';
+        document.getElementById('imp-msg').textContent = '正在读取 → 识别 → 入库（大文件需要几十秒）…';
+        LW.api.post('/api/import/data', {}).then(function (r) {
+          var ok = (r.files || []).filter(function (f) { return f.ok; }).length;
+          document.getElementById('imp-msg').innerHTML =
+            '<b style="color:var(--green)">完成：成功 ' + ok + '/' + (r.n_files || 0) + '，写入 ' + (r.rows_written || 0) + ' 行</b>' +
+            (r.next_steps && r.next_steps.length ? '<div style="margin-top:6px">后续：' + r.next_steps.join('；') + '</div>' : '');
+          LW.api.clear();
+          return LW.api.get('/api/live/import_status', { bypass: true }).then(function (d2) { renderImport(box, d2, r); });
+        }).catch(function (e) {
+          btn.disabled = false;
+          btn.textContent = '扫描并导入';
+          document.getElementById('imp-msg').innerHTML = '<span style="color:var(--red)">导入失败：' + e + '</span>';
+        });
+      };
+    }
+  }
+  LW.api.get('/api/live/import_status').then(function (d) {
+    renderImport(null, d, d.last_report || null);
+  }).catch(function (e) {
+    document.getElementById('imp-head').innerHTML = '<span style="color:var(--red)">导入状态读取失败：' + e + '</span>';
+    document.getElementById('imp-files').innerHTML = '';
+    document.getElementById('imp-targets').innerHTML = '';
   });
 })();
 </script>

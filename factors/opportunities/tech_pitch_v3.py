@@ -240,7 +240,8 @@ def build() -> Path:
     _MV = {}
     try:
         import sqlite3
-        con = sqlite3.connect(r"data/cache/finance.db", timeout=3)
+        from data.paths import cache_db as _cdb
+        con = sqlite3.connect(str(_cdb("finance.db")), timeout=3)
         for row in con.execute("SELECT code, total_mv FROM valuation WHERE trade_date=(SELECT MAX(trade_date) FROM valuation)"):
             if row[1]:
                 _MV[str(row[0])] = row[1] / 10000.0   # 万元→亿

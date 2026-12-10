@@ -1,0 +1,179 @@
+# config/import_targets.yaml — 外部文件导入通道：目标表契约（唯一真源）
+#
+# 用途：用户手上已有外部数据（Tushare 积分包 / Wind 导出 / 券商 CSV / 自制 Excel /
+#       第三方 parquet），不需要联网抓取，直接丢进 data/inbox/ 由 data/import_external.py
+#       规范化后写入标准库表。前端「数据 → 外部文件导入」读取本文件动态渲染，
+#       增删目标表只改 YAML，不改代码（AGENTS.md 动态化铁律）。
+#
+# 字段说明：
+#   db            目标库文件名（相对缓存目录；缓存目录 = LWQUANT_CACHE_DIR > params.yaml data.cache_dir > data/cache）
+#   table         目标表名（不存在时按 schema 自动建表）
+#   primary_key   幂等键：导入用 INSERT OR REPLACE，重复导入不产生重复行
+#   required      必填列（缺一列即判不合格，拒绝导入）
+#   columns       标准列清单（导入时按列名取交集写入，多余列忽略并提示）
+#   aliases       外部列名 → 标准列名（大小写/空格/BOM 自动忽略；支持中文表头）
+#   defaults      文件里没有该列时的填充值
+#   normalize     代码/日期/数值规范化方式
+#   units         单位规则：percent=百分数(35.2)，fraction=小数(0.352)，to_fraction/to_percent=自动判断后按库内口径换算
+#   effects       导入后解锁的面板/能力（前端展示用，说明"导了能干什么"）
+#   source_hint   建议的数据来源（不带密钥，仅说明获取方式）
+
+version: 2
+inbox_dir: data/inbox          # 把文件丢这里
+encoding_try: [utf-8-sig, gbk, gb18030]   # CSV 编码自动嗅探顺序
+
+targets:
+
+  daily_bar:
+    label: 日线行情
+    db: bars.db
+    table: daily_bar
+    primary_key: [code, date, adjust]
+    required: [code, date, close]
+    columns: [code, date, open, high, low, close, preclose, volume, amount,
+              turn, pct_chg, is_st, adjust, source]
+    aliases:
+      code: [ts_code, symbol, sec_code, 证券代码, 股票代码, 代码, wind_code]
+      date: [trade_date, 交易日期, 日期, datetime, time]
+      open: [开盘, 开盘价, open_price]
+      high: [最高, 最高价, high_price]
+      low: [最低, 最低价, low_price]
+      close: [收盘, 收盘价, 最新价, 现价, close_price]
+      preclose: [前收盘, 前收盘价, 昨收, 昨收价, pre_close]
+      volume: [vol, 成交量, 成交股数]
+      amount: [amt, 成交额, 成交金额, turnover_value]
+      turn: [换手率, turnover_rate, turn_rate]
+      pct_chg: [涨跌幅, 涨幅, change_pct]
+      is_st: [isST, st, 是否ST]
+      adjust: [复权方式, adj, fq]
+    defaults: {adjust: qfq, source: import, is_st: 0}
+    normalize:
+      code: ts_code          # 统一 '600519.SH' / '000001.SZ' 后缀式
+      date: iso_date         # 统一 'YYYY-MM-DD'
+      volume: as_is          # as_is=原样；lot=手→股(×100)
+    units:
+      turn: to_percent      # 库内口径=百分数（0.25 表示 0.25%）；文件若是小数(0.0025)自动 ×100
+      pct_chg: to_percent
+    effects: [机会池扫描, 动态回测, 因子横截面, 个股技术面诊断]
+    source_hint: "Tushare pro daily / 券商导出 / 通达信导出（需含复权列或提前复权）"
+
+  quality:
+    label: 财务质量（盈利/负债/现金流）
+    db: finance_quality.db
+    table: quality
+    primary_key: [code, period]
+    required: [code, period]
+    columns: [code, period, roe_avg, gp_margin, np_margin, current_ratio,
+              liability_to_asset, cfo_to_np, cfo_to_or, pub_date]
+    aliases:
+      code: [ts_code, 证券代码, 股票代码, 代码]
+      period: [end_date, statDate, report_date, 报告期, 统计日期]
+      roe_avg: [roe, ROE, roeAvg, 净资产收益率]
+      gp_margin: [grossprofit_margin, 毛利率, gpMargin]
+      np_margin: [netprofit_margin, 净利率, npMargin]
+      current_ratio: [流动比率, currentRatio]
+      liability_to_asset: [debt_to_assets, liabilityToAsset, 资产负债率, 负债率]
+      cfo_to_np: [ocf_to_np, 经营现金流/净利润, cfoToNp]
+      cfo_to_or: [ocf_to_or, cfoToOr]
+      pub_date: [ann_date, 公告日期]
+    defaults: {}
+    normalize: {code: ts_code, period: iso_date, date: iso_date}
+    units:
+      roe_avg: to_fraction
+      gp_margin: to_fraction
+      np_margin: to_fraction
+      liability_to_asset: to_fraction
+      current_ratio: as_is
+      cfo_to_np: as_is
+      cfo_to_or: as_is
+    effects: ["风控 R6 Beneish（需≥2 期）", "质量因子 F-Score", "sim_tracks 分轨", "pool_layers 三层池"]
+    source_hint: "Tushare fina_indicator / baostock profit+balance+cashflow / Wind 财务指标导出"
+
+  finance_report:
+    label: 财报摘要（利润表/单季同比）
+    db: finance.db
+    table: finance_report
+    primary_key: [code, period]
+    required: [code, period]
+    columns: [code, period, net_profit, revenue, sq_net_profit, sq_net_yoy,
+              sq_revenue, sq_rev_yoy, eps, roe, source]
+    aliases:
+      code: [ts_code, 证券代码, 股票代码, 代码]
+      period: [end_date, 报告期, 报告日期]
+      net_profit: [归母净利润, n_income_attr_p, 净利润]
+      revenue: [营业总收入, total_revenue, 营业收入, 主营收入]
+      sq_net_profit: [单季净利润]
+      sq_net_yoy: [单季净利同比, 净利润同比增长率, yoy_net_profit]
+      sq_revenue: [单季营收, 单季营业收入]
+      sq_rev_yoy: [单季营收同比, 营业收入同比增长率, yoy_revenue]
+      eps: [每股收益, basic_eps, 基本每股收益]
+      roe: [净资产收益率, ROE, 加权净资产收益率]
+    defaults: {source: import}
+    normalize: {code: ts_code, period: iso_date}
+    units:
+      sq_net_yoy: to_fraction    # finance_report 存小数（0.1354=13.54%）
+      sq_rev_yoy: to_fraction
+      roe: to_fraction
+    effects: ["Beneish SGI 项", "pool_layers 观察池", "sim_tracks 分轨", "基础池 ROE 过滤"]
+    source_hint: "Tushare income / 同花顺财务摘要导出 / 券商 F10 导出"
+
+  valuation:
+    label: 每日估值指标
+    db: finance.db
+    table: valuation
+    primary_key: [code, trade_date]
+    required: [code, trade_date]
+    columns: [code, trade_date, pe, pe_ttm, pb, ps, dv_ratio, dv_ttm, total_mv, circ_mv]
+    aliases:
+      code: [ts_code, 证券代码, 股票代码, 代码]
+      trade_date: [date, 交易日期, 日期]
+      pe: [市盈率, PE]
+      pe_ttm: [市盈率TTM, pe_ttm]
+      pb: [市净率, PB]
+      ps: [市销率, PS]
+      dv_ratio: [股息率, dv_ratio]
+      dv_ttm: [股息率TTM]
+      total_mv: [总市值, 总市值(万元), total_market_value]
+      circ_mv: [流通市值, 流通市值(万元), circ_market_value]
+    defaults: {}
+    normalize: {code: ts_code, trade_date: iso_date}
+    units: {}
+    effects: ["估值维度（个股评级不再显示'数据不全'）", "科技 Pitch 市值分层", "回测市值宇宙"]
+    source_hint: "Tushare daily_basic / 券商导出。市值按元入库；带「亿/万」后缀的值会自动换算（1.93亿 → 1.93e8）"
+
+  stock_basic:
+    label: 股票基础信息
+    db: stock_basic.db
+    table: stock_basic
+    primary_key: [code]
+    required: [code]
+    columns: [code, name, industry, ipo_date, out_date, status]
+    aliases:
+      code: [ts_code, 证券代码, 股票代码, 代码]
+      name: [名称, 股票名称, 证券简称]
+      industry: [行业, 所属行业, 申万行业]
+      ipo_date: [上市日期, list_date]
+      out_date: [退市日期, delist_date]
+      status: [状态, list_status]
+    defaults: {}
+    normalize: {code: ts_code, ipo_date: iso_date, out_date: iso_date}
+    units: {}
+    effects: ["代码→名称映射", "行业分类", "ST/退市过滤", "全市场股票池"]
+    source_hint: "Tushare stock_basic / 交易所清单导出"
+
+  hist_mv:
+    label: 历史市值（回测宇宙）
+    db: hist_mv.db
+    table: hist_mv
+    primary_key: [month, code]
+    required: [month, code]
+    columns: [month, code, circ_mv]
+    aliases:
+      month: [月份, 交易月, trade_month, date]
+      code: [ts_code, 证券代码, 股票代码, 代码]
+      circ_mv: [流通市值, circ_market_value]
+    defaults: {}
+    normalize: {code: ts_code, month: month}
+    units: {}
+    effects: ["回测按真实市值分层（替换成交额近似宇宙）", "市值中性化"]
+    source_hint: "Tushare daily_basic 月末快照 / 券商导出（单位：万元）"

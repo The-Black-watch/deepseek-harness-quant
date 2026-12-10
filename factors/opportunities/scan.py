@@ -103,11 +103,50 @@ def _load_data_cfg():
     return yaml.safe_load((BASE / "config" / "params.yaml").read_text(encoding="utf-8"))["data"]
 
 
+def _load_valuation_local(date: str = None) -> dict:
+    """本地估值（finance.db · valuation 表，由外部文件导入通道写入）→ {code: {...}}
+
+    优先级：本地库 > 备用服务器 HTTP —— 有本地数据就能完全离线跑，不再依赖 token。
+    """
+    try:
+        import sqlite3 as _sq
+        from data.paths import cache_db as _cdb
+        db = _cdb("finance.db")
+        if not db.exists() or db.stat().st_size == 0:
+            return {}
+        con = _sq.connect(f"file:{db}?mode=ro", uri=True, timeout=8)
+        try:
+            day = None
+            if date:
+                d = str(date).replace("/", "-")
+                day = d if len(d) == 10 else f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+            cols = "code, pe, pe_ttm, pb, dv_ratio, dv_ttm, total_mv, circ_mv"
+            if day:
+                rows = con.execute(f"SELECT {cols} FROM valuation WHERE trade_date=?", (day,)).fetchall()
+            else:
+                rows = con.execute(
+                    f"SELECT {cols} FROM valuation "
+                    "WHERE trade_date=(SELECT MAX(trade_date) FROM valuation)").fetchall()
+        finally:
+            con.close()
+        out = {}
+        for code, pe, pe_ttm, pb, dv, dv_ttm, tmv, cmv in rows:
+            out[code] = {"pe": _f(pe), "pe_ttm": _f(pe_ttm), "pb": _f(pb),
+                         "dv_ratio": _f(dv), "dv_ttm": _f(dv_ttm),
+                         "total_mv": _f(tmv), "circ_mv": _f(cmv)}
+        return out
+    except Exception:
+        return {}
+
+
 def load_valuation(date: str = None) -> dict:
-    """估值数据（备用服务器 daily-basic，全市场 5535 只）→ {code: {pe, pb, dv_ratio, total_mv}}
+    """估值数据（本地 finance.db valuation 优先，其次备用服务器 daily-basic）→ {code: {pe, pb, dv_ratio, total_mv}}
     列序（实测）：ts_code, trade_date, pe, pe_ttm, pb, ps, ps_ttm, dv_ratio, dv_ttm, total_mv, circ_mv
     失败返回 {}（扫描器降级为价格分位近似）
     """
+    _local = _load_valuation_local(date)
+    if _local:
+        return _local
     import requests
     try:
         cfg = _load_data_cfg()
