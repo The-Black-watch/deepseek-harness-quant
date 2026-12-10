@@ -3,6 +3,27 @@
    active item: #5e6ad2 left border + rgba(94,106,210,.2)→#1c1c22 bg.
    底部：数据日 + 择时（读 portal_dash，LW.api 冗余兜底） */
 (function () {
+  'use strict';
+  /* ★2026-12-10 #532 sharecode 全局保留：
+     WorkBuddy 发布链接必须带 ?sharecode=xxx，否则平台网关 403（"链接不完整"）。
+     站内跳转（侧边栏/正文内联 a[href^="/"]）若丢参数会直接挂——
+     这里统一兜底：① 渲染导航链接时自动补参 ② 全局 click 委托补参。 */
+  function scCode() {
+    var m = location.search.match(/[?&]sharecode=([^&]+)/);
+    return m ? m[1] : null;
+  }
+  function addSc(url) {
+    var code = scCode();
+    if (!code || !url || url.indexOf('sharecode=') >= 0 || url.indexOf('://') >= 0 || url.charAt(0) !== '/') return url;
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + code;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
+    if (!a) return;
+    var raw = a.getAttribute('href'), fixed = addSc(raw);
+    if (fixed !== raw) { e.preventDefault(); location.href = fixed; }
+  }, true);
+
   var ITEMS = [
     { id: 'portal',   label: '门户',   ic: 'home',     url: '/' },
     { id: 'control',  label: '控制',   ic: 'cpu',      url: '/control' },
@@ -34,7 +55,7 @@
           '<nav class="sb-nav">' +
             ITEMS.map(function (it) {
               var cls = it.id === active ? 'sb-item active' : 'sb-item';
-              return '<a class="' + cls + '" href="' + it.url + '">' + (IC[it.ic] || '') + it.label + '</a>';
+              return '<a class="' + cls + '" href="' + addSc(it.url) + '">' + (IC[it.ic] || '') + it.label + '</a>';
             }).join('') +
             /* ★2026-08-16 「更多」默认折叠：点击标签展开（grid-rows 动画），箭头旋转指示 */
             '<div class="sb-sub-label sb-more-toggle" id="' + elId + '-more-toggle" title="展开/收起更多">' +
@@ -43,7 +64,7 @@
               '<div style="overflow:hidden">' +
                 MORE.map(function (it) {
                   var cls = it.id === active ? 'sb-item active sb-sub-item' : 'sb-item sb-sub-item';
-                  return '<a class="' + cls + '" href="' + it.url + '">' + (IC[it.ic] || '') + it.label + '</a>';
+                  return '<a class="' + cls + '" href="' + addSc(it.url) + '">' + (IC[it.ic] || '') + it.label + '</a>';
                 }).join('') +
               '</div>' +
             '</div>' +
