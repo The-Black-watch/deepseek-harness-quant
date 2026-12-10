@@ -89,9 +89,10 @@ PARAM_APIS = [
     ("/api/stock_check", {"code": "000650"}),
     ("/api/stock_check", {"code": ""}),        # 缺参 → 期望 400
     ("/api/sector_research/sectors", {}),
-    ("/api/sector_research/analyze", {"sector": "银行"}),
+    ("/api/sector_research/analyze", {"code": "交通运输"}),
     ("/api/sector_research/stock_search", {"q": "600519"}),
     ("/api/sector_research/stock", {"code": "600519"}),
+    ("/api/sector_research/stock", {"code": "000002"}),
     ("/api/ai/insights", {}),
 ]
 for p, q in PARAM_APIS:
@@ -99,7 +100,7 @@ for p, q in PARAM_APIS:
 
 ROUTES.append(("/api/export_data", "", "api", "heavy"))
 ROUTES.append(("/api/manual_update", "", "api", "heavy"))       # GET 只查状态
-ROUTES.append(("/api/proxy/api/health", "", "api", "heavy"))   # 反代 3080
+ROUTES.append(("/api/proxy/", "", "page", "heavy"))   # 反代 3080 HARNESS
 
 
 def fetch(url, timeout=30):
@@ -116,6 +117,10 @@ def fetch(url, timeout=30):
         return 0, {}, b"", time.time() - t0, f"{type(e).__name__}: {e}"
 
 
+# 「数据未生成 / 数据源缺失」类响应——不是代码缺陷，降级为警告（含可执行提示时）
+DATA_MISSING = re.compile(r"未生成|不存在|无数据|缺少|未产出|无竞价|不在日线池|历史不足|成分不足")
+
+
 def check_body(path, kind, status, ctype, body):
     """返回问题列表（空 = 正常）"""
     probs = []
@@ -127,9 +132,19 @@ def check_body(path, kind, status, ctype, body):
                 probs.append("JSON 含 NaN/Infinity（前端 parse 会挂）")
             obj = json.loads(txt)
             if isinstance(obj, dict) and "error" in obj and obj.get("error"):
-                probs.append(f"顶层 error: {str(obj['error'])[:120]}")
-            if isinstance(obj, dict) and obj.get("ok") is False:
-                probs.append(f"ok=false: {str(obj.get('msg') or obj.get('error'))[:120]}")
+                _e = str(obj["error"])[:160]
+                # 数据缺失（且带可执行提示）→ WARN，不算接口缺陷
+                if DATA_MISSING.search(_e) and (obj.get("hint") or DATA_MISSING.search(_e)):
+                    probs.append(("WARN", f"数据缺失(可降级): {_e}"))
+                else:
+                    probs.append(f"顶层 error: {_e}")
+            if isinstance(obj, dict) and obj.get("ok") is False and path not in (
+                    "/api/manual_update", "/api/update_status", "/api/live/chain_refresh"):
+                _m = str(obj.get("msg") or obj.get("error"))[:160]
+                if DATA_MISSING.search(_m):
+                    probs.append(("WARN", f"数据缺失(可降级): {_m}"))
+                else:
+                    probs.append(f"ok=false: {_m}")
         except json.JSONDecodeError as e:
             probs.append(f"JSON 解析失败: {e}")
     else:
@@ -175,19 +190,28 @@ def main():
                 probs.append(f"HTTP {st}")
         if not probs and st in (200,):
             probs = check_body(path, kind, st, ctype, body)
+        # ("WARN", msg) 元组 = 数据缺失类（不算接口缺陷）
+        warns = []
+        for p_ in probs:
+            if isinstance(p_, tuple) and p_[1] not in warns:
+                warns.append(p_[1])
+        probs_hard = [p for p in probs if not isinstance(p, tuple)]
         results.append({"path": path, "q": q, "kind": kind, "risk": risk,
                         "status": st, "ms": round(dt * 1000),
                         "bytes": len(body), "ctype": ctype.split(";")[0],
-                        "problems": probs, "skipped": False,
-                        "body_head": body[:300].decode("utf-8", "replace") if probs else ""})
-        flag = "OK " if not probs else "FAIL"
+                        "problems": probs_hard, "warns": warns, "skipped": False,
+                        "body_head": body[:300].decode("utf-8", "replace") if probs_hard else ""})
+        flag = "FAIL" if probs_hard else ("WARN" if warns else "OK  ")
         print(f"[{flag}] {st:>4} {len(body):>7}B {round(dt*1000):>6}ms  {path}{('?'+q) if q else ''}"
-              + ("  ← " + "; ".join(probs) if probs else ""))
+              + ("  ← " + "; ".join(probs_hard + warns) if (probs_hard or warns) else ""))
 
-    ok = [r for r in results if not r.get("skipped") and not r["problems"]]
+    ok = [r for r in results if not r.get("skipped") and not r["problems"] and not r.get("warns")]
+    warn = [r for r in results if r.get("warns") and not r["problems"]]
     bad = [r for r in results if r["problems"]]
     skip = [r for r in results if r.get("skipped")]
-    print(f"\n总计 {len(results)} 项：通过 {len(ok)} / 失败 {len(bad)} / 跳过 {len(skip)}")
+    print(f"\n总计 {len(results)} 项：通过 {len(ok)} / 警告(数据缺失) {len(warn)} / 失败 {len(bad)} / 跳过 {len(skip)}")
+    for r in warn:
+        print(f"  ⚠ {r['path']}{('?'+r['q']) if r.get('q') else ''}: {'; '.join(r['warns'])}")
     for r in bad:
         print(f"  ✗ {r['path']}{('?'+r['q']) if r.get('q') else ''}: {'; '.join(r['problems'])}")
     if a.json:

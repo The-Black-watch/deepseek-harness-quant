@@ -21,6 +21,17 @@
     var pos = d.position || {};
     var fwd = d.forward || {};
     var dims = d.dimensions || {};
+    var dsc = d.dim_scores || {};   // ★2026-12-10 #531 分数以后端 dim_scores 为准（dimensions 内 score 为 null 导致全 0 分）
+    var DIM_CN = { opportunity: '机会', risk: '风险', tech: '技术', valuation: '估值' };
+    // ★2026-12-10 #531 每维补充细节说明行，避免"只有分数没有内容"
+    function dimNote(k) {
+      var v = dims[k] || {};
+      if (k === 'opportunity') return v.hit ? ((v.otype_cn || '') + (v.trigger ? ' · ' + v.trigger : '') + (v.note ? ' · ' + v.note : '')) : '未命中任何机会类';
+      if (k === 'risk') return (v.level ? ('风控 ' + v.level) : '') + ((v.flags && v.flags.length) ? ' · 旗标: ' + v.flags.join('/') : ' · 无风险旗标');
+      if (k === 'tech') return v.state || '';
+      if (k === 'valuation') return v.mode || '';
+      return '';
+    }
     var gradeCls = r.grade === 'A' ? '#27ae60' : r.grade === 'B' ? '#5e6ad2' : r.grade === 'C' ? '#f2c94c' : '#eb5757';
     // 池状态徽章
     var poolBadges = [
@@ -31,9 +42,11 @@
     ].join('');
     var dimHtml = Object.keys(dims).map(function (k) {
       var v = dims[k];
-      var s = (typeof v === 'object' && v.score != null) ? +v.score : (typeof v === 'number' ? v : 0);
-      return '<div class="dim-row"><div class="dim-top"><b>' + k + '</b><span>' + Math.round(s) + ' 分</span></div>' +
-        '<div class="dim-bar"><div class="dim-fill" style="width:' + Math.max(4, Math.min(100, s)) + '%"></div></div></div>';
+      var s = (dsc[k] != null) ? +dsc[k] : (typeof v === 'object' && v.score != null) ? +v.score : 0;
+      var note = dimNote(k);
+      return '<div class="dim-row"><div class="dim-top"><b>' + (DIM_CN[k] || k) + '</b><span>' + Math.round(s) + ' 分</span></div>' +
+        '<div class="dim-bar"><div class="dim-fill" style="width:' + Math.max(4, Math.min(100, s)) + '%"></div></div>' +
+        (note ? '<div class="mini" style="margin-top:3px;color:var(--muted)">' + esc(note) + '</div>' : '') + '</div>';
     }).join('');
     var ov = document.createElement('div');
     ov.id = 'lw-search-ov';
@@ -50,11 +63,16 @@
         (d.conclusion ? '<div class="pv-origin" style="margin-top:10px"><div class="pv-origin-t">综合结论</div>' + esc(d.conclusion) + '</div>' : '') +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">' +
           '<div class="v2-card" style="margin-top:0;padding:14px"><h2 style="font-size:13px">信号</h2>' +
-            '<div class="mini">家族 <b>' + esc(sg.signal_family || '—') + '</b> · 信号分 <b>' + f(sg.signal_score != null ? (+sg.signal_score).toFixed(0) : null) + '</b></div>' +
-            '<div class="mini" style="margin-top:4px">无效因子 ' + f(sg.n_invalid, 0) + ' · 有效 ' + f(sg.factor_eff_n, 0) + '</div></div>' +
+            (sg.signal_family != null || sg.signal_score != null ?
+              '<div class="mini">家族 <b>' + esc(sg.signal_family || '—') + '</b> · 信号分 <b>' + f(sg.signal_score != null ? (+sg.signal_score).toFixed(0) : null) + '</b></div>' +
+              '<div class="mini" style="margin-top:4px">无效因子 ' + f(sg.n_invalid, 0) + ' · 有效 ' + f(sg.factor_eff_n, 0) + '</div>'
+            : '<div class="mini">未命中任何机会类 · 无信号</div>' +
+              (d.strong_hit ? '<div class="mini" style="margin-top:4px">强因子直通: ' + esc(typeof d.strong_hit === 'string' ? d.strong_hit : JSON.stringify(d.strong_hit).slice(0, 60)) + '</div>' : '')) + '</div>' +
           '<div class="v2-card" style="margin-top:0;padding:14px"><h2 style="font-size:13px">止损计划</h2>' +
-            '<div class="mini">硬止损 ' + pv(sp.stop_loss_pct) + ' · 时间止损 ' + f(sp.time_stop_weeks) + ' 周</div>' +
-            '<div class="mini" style="margin-top:4px">最大回撤 ' + pv(sp.max_drawdown_pct) + ' · 移动 MA' + f(sp.trailing_ma) + '</div></div>' +
+            (sp.stop_loss_pct != null ?
+              '<div class="mini">硬止损 ' + pv(sp.stop_loss_pct) + ' · 时间止损 ' + f(sp.time_stop_weeks) + ' 周</div>' +
+              '<div class="mini" style="margin-top:4px">最大回撤 ' + pv(sp.max_drawdown_pct) + ' · 移动 MA' + f(sp.trailing_ma) + '</div>'
+            : '<div class="mini">未命中机会类 · 不生成止损计划</div><div class="mini" style="margin-top:4px">仅机会池/Pitch 入池股提供止损参数</div>') + '</div>' +
         '</div>' +
         '<div class="v2-card" style="margin-top:12px;padding:14px"><h2 style="font-size:13px">四维评分</h2>' + (dimHtml || '<div class="mini">—</div>') + '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">' +
