@@ -16,15 +16,15 @@ sections:
     needs: 外部因子池管线产出 factor_usage_*.json
   lifecycle:
     name: 因子生命周期
-    source: data/factorpool/output/factor_lifecycle_*.json
+    source: data/factorpool/output/ui_data/factor_lifecycle_*.json
     drives_decision: false
-    needs: 外部因子池管线产出 factor_lifecycle_*.json（需月度 ICIR 历史采样）
+    needs: 跑 python data/build_factor_lifecycle.py（本地自建，日频 IC 滚动 12 月）
   corr:
     name: 因子相关性
-    source: data/factorpool/output/factor_corr_*.json
+    source: data/factorpool/output/ui_data/factor_corr_*.json
     drives_decision: false
-    needs: 外部因子池管线产出 factor_corr_*.json（需 276 因子全量面板）
-    note: 目前只作为一次性人工去冗余依据（例：强相关 0.801 的两因子择一），无自动应用
+    needs: 跑 python data/build_factor_corr.py（本地自建，20 个可算因子）
+    note: 本地自建矩阵；高冗余对(|corr|≥0.6)供人工去冗余，暂不自动改权重
   frc_rules:
     name: FRC 挖掘规则
     source: data/factorpool/output/frc_mine_rules_*.json

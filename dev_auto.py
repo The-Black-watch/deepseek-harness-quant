@@ -801,6 +801,24 @@ def run_update():
         log("因子业绩库: " + (_fl[-1] if _fl else f"rc={_fr.returncode}"))
     except Exception as e:
         log(f"因子业绩库失败: {e}")
+    # 8.675) ★2026-12-10 因子页本地自建：相关性矩阵 + 生命周期（ICIR 序列）
+    #   原来这两块读外部因子池管线产出（本仓库无生成脚本）→ 页面永久空白。
+    #   现由本地行情自建，随每日链刷新（相关性 ~15s，生命周期 ~90s）
+    try:
+        import subprocess as _sp_fc
+        _fc = _sp_fc.run(
+            [sys.executable, "-X", "utf8", str(BASE / "data" / "build_factor_corr.py"), "--days", "20"],
+            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+        _fl_ = [l for l in (_fc.stdout or "").splitlines() if "高冗余对" in l or "因子相关性" in l]
+        log("因子相关性: " + (_fl_[-1] if _fl_ else f"rc={_fc.returncode}"))
+        _flc = _sp_fc.run(
+            [sys.executable, "-X", "utf8", str(BASE / "data" / "build_factor_lifecycle.py"),
+             "--start", "2024-06-01"],
+            capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
+        _fl2 = [l for l in (_flc.stdout or "").splitlines() if "相位" in l or "月末点" in l]
+        log("因子生命周期: " + (_fl2[-1] if _fl2 else f"rc={_flc.returncode}"))
+    except Exception as e:
+        log(f"因子相关性/生命周期失败: {e}")
     # 8.68) ★2026-08-13 用户需求#273：unified.db 整合库重建（资产清单 + 数据链路 + 因子业绩统一查询）
     try:
         import subprocess as _sp_ud
