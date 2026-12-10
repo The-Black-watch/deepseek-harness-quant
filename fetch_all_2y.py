@@ -18,6 +18,11 @@ import os
 for _k in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]:
     os.environ.pop(_k, None)
 
+# ★2026-12-10 修复：新浪接口偶发请求挂起（无超时 → 进程假死 CPU 0%）。
+# 全局 socket 超时 25s：挂起请求超时抛异常 → fetch_one 重试 3 次 → 仍失败记入 failed 清单继续下一只。
+import socket
+socket.setdefaulttimeout(25)
+
 import sys
 import sqlite3          # ★修复：main() 末尾汇总段用了 sqlite3，但此前只在 already_done() 内局部导入 → 每次全量下载收尾必 NameError
 import time

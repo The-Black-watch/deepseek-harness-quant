@@ -56,6 +56,9 @@
 <div class="v2-wrap">
   <div class="v2-h"><span class="bar"></span><h1>因子</h1><span class="sub">当前因子 · 风控层 · 推荐质量 · 综合排名</span></div>
 
+  <!-- ★区块契约状态：哪些数据参与决策 / 仅展示 / 未接入（后端 /api/live/factor_ui_status 驱动） -->
+  <div id="fu-status" style="margin-top:12px"></div>
+
   <!-- 拥挤度仪表 -->
   <div class="v2-summary anim-fade-in-up" id="crowd-box" style="margin-top:14px">
     <span class="mini" style="opacity:.6"> 加载拥挤度…</span>
@@ -703,14 +706,71 @@
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }
 
+  /* ── 区块契约状态（★动态化：来源/是否参与决策 全部来自 config/factor_ui_map.yaml）── */
+  var FU = null;
+  var FU_TAB_KEY = { purify: 'tab_purify', cur: 'tab_current', risk: 'tab_risk',
+                     life: 'lifecycle', corr: 'corr', perf: 'tab_perf', rank: 'tab_rank' };
+  function fuColor(st) { return st === '参与决策' ? '#15803d' : st === '仅展示' ? '#6b7280' : '#b45309'; }
+  function fuBadge(key) {
+    var v = FU && FU[key];
+    if (!v) return '';
+    return '<span class="tag" style="color:' + fuColor(v.status) + ';border:1px solid ' + fuColor(v.status) +
+      '33;border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px">' + v.status + '</span>';
+  }
+  function fuNote(key) {
+    var v = FU && FU[key];
+    if (!v) return '';
+    if (v.present) return v.note ? '<div class="mini" style="margin:0 0 10px;color:var(--muted)">说明：' + v.note + '</div>' : '';
+    return '<div class="deg-note" style="margin:0 0 12px"><b>该区块尚未接入</b>（' + v.name + '）：需 ' +
+      (v.needs || '对应数据源') + (v.drives_decision ? ' —— 注意：它本应参与决策，现在增强不生效' : '') + '</div>';
+  }
+  function renderFuStatus() {
+    var box = document.getElementById('fu-status');
+    if (!box || !FU) return;
+    var sum = (window.__FU_SUM || {});
+    var keys = Object.keys(FU);
+    var rows = keys.map(function (k) {
+      var v = FU[k];
+      return '<div style="display:flex;gap:8px;align-items:baseline;padding:3px 0">' +
+        '<span style="flex:0 0 76px;color:' + fuColor(v.status) + ';font-weight:600;font-size:12px">' + v.status + '</span>' +
+        '<span style="flex:0 0 190px;font-size:12px">' + v.name + '</span>' +
+        '<span class="mini" style="flex:1;opacity:.9">' + (v.present ? (v.source || '') : ('需 ' + (v.needs || ''))) + '</span></div>';
+    }).join('');
+    box.innerHTML = '<div class="v2-card" style="margin-top:0;padding:14px 16px">' +
+      '<div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="var b=document.getElementById(\'fu-detail\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">' +
+        '<h2 style="margin:0;font-size:14px">因子页区块用途' + '</h2>' +
+        '<span class="mini" style="opacity:.85">参与决策 ' + (sum['驱动决策'] || 0) + ' 项 · 仅展示 ' + (sum['仅展示'] || 0) +
+        ' 项 · 未接入 ' + (sum['未接入'] || 0) + ' 项（点开看明细）</span>' +
+      '</div>' +
+      '<div id="fu-detail" style="display:none;margin-top:10px">' + rows + '</div></div>';
+  }
+  LW.api.get('/api/live/factor_ui_status').then(function (d) {
+    FU = (d && d.sections) || null;
+    window.__FU_SUM = (d && d.summary) || {};
+    renderFuStatus();
+    if (fTabs && fTabs.reload) fTabs.reload();     // 状态到位后刷新当前 Tab（补上徽章）
+  }).catch(function () {});
+
+  /* 每个 Tab 渲染后注入「区块状态」说明（参与决策 / 仅展示 / 未接入） */
+  function withFu(key, fn) {
+    return function (box) {
+      fn(box);
+      try {
+        var extra = fuNote(key);
+        if (extra) box.insertAdjacentHTML('afterbegin', extra);
+        var h2 = box.querySelector('.v2-card h2');
+        if (h2) h2.insertAdjacentHTML('beforeend', fuBadge(key));
+      } catch (e) {}
+    };
+  }
   var fTabs = LW.tabs.init('tabs-demo', [
-    { id: 'purify', label: '净化', load: loadPurify },
-    { id: 'cur', label: '当前因子', load: loadCurrent },
-    { id: 'risk', label: '风控层', load: loadRisk },
-    { id: 'life', label: '生命周期', load: loadLifecycle },
-    { id: 'corr', label: '相关性', load: loadCorr },
-    { id: 'perf', label: '推荐质量', load: loadPerf },
-    { id: 'rank', label: '综合排名', load: loadRanking }
+    { id: 'purify', label: '净化', load: withFu('tab_purify', loadPurify) },
+    { id: 'cur', label: '当前因子', load: withFu('tab_current', loadCurrent) },
+    { id: 'risk', label: '风控层', load: withFu('tab_risk', loadRisk) },
+    { id: 'life', label: '生命周期', load: withFu('lifecycle', loadLifecycle) },
+    { id: 'corr', label: '相关性', load: withFu('corr', loadCorr) },
+    { id: 'perf', label: '推荐质量', load: withFu('tab_perf', loadPerf) },
+    { id: 'rank', label: '综合排名', load: withFu('tab_rank', loadRanking) }
   ]);
   // ★#360 回到页面时刷新（因子池 18:30/19:00 链更新后切回自动见最新，替代定时轮询）
   document.addEventListener('visibilitychange', function () {

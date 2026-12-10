@@ -2370,6 +2370,112 @@ def _clean_nan(o):
     return o
 
 
+@degraded_api
+def live_factor_ui_status() -> dict:
+    """因子页区块状态（★动态化：契约来自 config/factor_ui_map.yaml）
+
+    回答「这块数据到底有没有、用不用得到」：
+      present         产出文件是否存在
+      drives_decision 是否参与推荐（true=改它会改结果，false=纯展示）
+      needs / note    缺什么、口径说明
+    """
+    import glob as _g
+    cfg = {}
+    try:
+        from data.app_config import all_config
+        cfg = (all_config().get("factor_ui_map") or {})
+    except Exception:
+        cfg = {}
+    if not cfg:
+        # app_config 只读 params.yaml；这里单独读 factor_ui_map.yaml（含 .example 回退）
+        import yaml as _y
+        for name in ("factor_ui_map.yaml", "factor_ui_map.yaml.example"):
+            fp = BASE / "config" / name
+            if fp.exists():
+                try:
+                    cfg = (_y.safe_load(fp.read_text(encoding="utf-8")) or {}).get("sections") or {}
+                    break
+                except Exception:
+                    cfg = {}
+    sections = cfg.get("sections") if isinstance(cfg, dict) and "sections" in cfg else cfg
+    if not sections:
+        sections = {}
+    out = {"ok": True, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "sections": {}}
+    for key, meta in sections.items():
+        meta = meta or {}
+        src = str(meta.get("source") or "")
+        present, count = False, None
+        try:
+            # probe 优先（source 可能只是展示文案，如"运行时合成"）
+            _probe = str(meta.get("probe") or "")
+            if _probe:
+                if "*" in _probe:
+                    present, count = bool(_g.glob(str(BASE / _probe))), len(_g.glob(str(BASE / _probe)))
+                else:
+                    present = (BASE / _probe).exists()
+                _probe_used = True
+            else:
+                _probe_used = False
+            # 一个区块可能有多个来源（"A + B"）→ 逐个探测，任一存在即视为已接入
+            parts = [x.strip() for x in src.split("+") if x.strip()] if not _probe_used else []
+            if len(parts) > 1:
+                _hits = []
+                for _part in parts:
+                    _hits.append(bool(_g.glob(str(BASE / _part))) if "*" in _part
+                                 else (BASE / _part).exists())
+                present = any(_hits)
+                count = sum(1 for h in _hits if h)
+                src_multi = True
+            else:
+                src_multi = False
+            if _probe_used:
+                pass
+            elif src_multi:
+                pass
+            elif src.endswith(".db"):
+                p = BASE / src
+                present = p.exists()
+                if present:
+                    try:
+                        from data.db import ro_connect
+                        con = ro_connect(str(p))
+                        tbls = [r[0] for r in con.execute(
+                            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+                        if tbls:
+                            count = sum(con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tbls)
+                        con.close()
+                        present = bool(count)          # 空库视为未接入
+                    except Exception:
+                        pass
+            elif "*" in src:
+                files = _g.glob(str(BASE / src))
+                present, count = bool(files), len(files)
+            elif src.startswith("/api/") or src.startswith("backtest/"):
+                present = True if "backtest_archive" in src or src.startswith("/api/") else False
+                count = None
+            else:
+                present = (BASE / src).exists()
+        except Exception as e:
+            deg_add(f"因子区块探测:{key}", e)
+        out["sections"][key] = {
+            "name": meta.get("name") or key,
+            "source": src,
+            "present": bool(present),
+            "count": count,
+            "drives_decision": bool(meta.get("drives_decision")),
+            "needs": meta.get("needs") or "",
+            "note": meta.get("note") or "",
+            "status": ("参与决策" if meta.get("drives_decision") else "仅展示") if present
+                      else "未接入",
+        }
+    n_drive = sum(1 for v in out["sections"].values() if v["drives_decision"] and v["present"])
+    n_show = sum(1 for v in out["sections"].values() if not v["drives_decision"] and v["present"])
+    n_missing = sum(1 for v in out["sections"].values() if not v["present"])
+    out["summary"] = {"total": len(out["sections"]), "驱动决策": n_drive,
+                      "仅展示": n_show, "未接入": n_missing}
+    return out
+
+
 def live_factor_ui_pack() -> dict:
     out = {"ok": True, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "usage": {}, "lifecycle": {}, "corr": {}, "frc_rules": {}, "freshness": {},

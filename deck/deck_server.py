@@ -613,6 +613,7 @@ class Handler(BaseHTTPRequestHandler):
                 or path == "/api/live/endpoints" \
                 or path == "/api/live/turnlow_top" \
                 or path == "/api/live/wufu_rotation" \
+                or path == "/api/live/factor_ui_status" \
                 or path == "/api/live/chain_refresh":   # ★#310 数据资产 + #313 因子排名 + #319 数据库面板 + #323 因子池UI数据包 + #329 轮动日历 + #339 决策链实时更新 + #424 竞价因子 + #2026-08-14 盘中实时行情 + API接口状态 + #2026-08-15 turn_low 防守主力 + #2026-08-16 五福轮动摆件
             try:
                 sys.path.insert(0, str(BASE / "deck"))
@@ -646,6 +647,7 @@ class Handler(BaseHTTPRequestHandler):
                       "endpoints": live_api.live_endpoints,   # ★2026-08-14 API接口状态探测
                       "turnlow_top": live_api.live_turnlow_top,   # ★2026-08-15 turn_low 防守主力参考
                       "wufu_rotation": live_api.live_wufu_rotation,   # ★2026-08-16 五福轮动门户摆件
+                      "factor_ui_status": live_api.live_factor_ui_status,   # ★因子页区块状态（参与决策/仅展示/未接入）
                       "chain_refresh": live_api.live_chain_refresh}[_fn]
                 return self._send_json(fn())
             except Exception as e:

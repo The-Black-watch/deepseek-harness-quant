@@ -511,3 +511,57 @@ def live_holdings():
 | 页面 | 12 页全 200，脚本 0 报错 |
 | 数据日 | 2026-12-09 → **2026-12-10（今日数据已更新）** |
 | 健康面板 | 滞后 0 项；4 项未生成且标注依赖 |
+
+---
+
+# 第六轮：因子页"到底哪些真在用"（用户提问）
+
+用户问：因子页的生命周期、相关性、质量排名这些好像没啥用到？
+
+## 一、逐区块实测（真浏览器 + 真接口）
+
+| 区块 | 数据来源 | 本环境有数据 | 是否影响推荐 |
+|---|---|---|---|
+| **净化分类**（A40/B147/C89） | `factor_dash.health.rows`（`factorpool/output/health/health_*.csv`） | ✅ | ✅ **是**：C 类「不进入决策链」、B 类「动态符号」直接决定因子是否参与机会池打分 |
+| **当前因子**（276 清单） | `factor_manifest_*.json` + health CSV | ✅ | ✅ **是**：ICIR120≥0.5 且 t≥4 → 自动 EXT 名单 → 强因子直通/顶级买点标注 |
+| **风控层** | health CSV | ✅ | ✅ **是**：弱有效/失效因子参与机会池分数降权 |
+| **生命周期** | `factor_lifecycle_*.json`（外部因子池管线） | ❌ 空 | ❌ 只渲染（页面自述"生命周期数据未接入"） |
+| **相关性** | `factor_corr_*.json` | ❌ 空 | ⚠ 无自动应用；只在代码注释里有一次人工去冗余记录（相关性 0.801 的两个因子择一） |
+| **推荐质量** | `factor_pitch_perf.db` | ❌ 0 行 | ❌ 只渲染（因 pitch 候选无因子归因，归因覆盖 0/8） |
+| **综合排名** | `/api/live/factor_ranking` 运行时合成 | ✅ 276 条 | ❌ **纯展示**，排序不参与任何推荐 |
+| **动态回测** | `bt_runner` → `output/backtest_archive/` | ⚠ 需 hist_mv.db | ❌ 结果归档供人看，不回写推荐 |
+| 风格轮动（净化页内） | `factor_style_rotation_*.json` | ❌ 空 | ✅ **本应参与**（boost×1.2 / trim×0.8 改扫描权重）→ 目前增强**静默不生效** |
+
+结论：用户直觉是对的——**8 个区块里只有 3 个真正驱动推荐**，4 个是纯展示，1 个（风格轮动）本该参与但因缺产出文件而失效且没人发现。
+
+## 二、改动：把"用不用得到"变成页面上看得见的事实
+
+1. 新增配置 `config/factor_ui_map.yaml`(+`.example`)：每区块声明 `source / drives_decision / needs / note`
+   （★动态化铁律：判定依据放配置，代码只读不写死）
+2. 新增 API `GET /api/live/factor_ui_status`：探测实际产出文件 + 库表行数，返回每区块
+   `present / count / drives_decision / status（参与决策｜仅展示｜未接入）/ needs`
+3. 因子页顶部新增「因子页区块用途」面板：`参与决策 3 · 仅展示 1 · 未接入 8`，点开看每项明细；
+   每个 Tab 标题后加状态徽章，未接入的 Tab 直接提示「该区块尚未接入：需 X」，
+   对 `drives_decision=true` 但缺数据的（风格轮动）额外警告「它本应参与决策，现在增强不生效」
+
+当前返回：
+
+```
+参与决策: tab_purify / tab_current / tab_risk
+仅展示:   tab_rank
+未接入:   usage / lifecycle / corr / frc_rules / alert_rules / style_rotation(本应参与) / tab_perf / tab_backtest
+```
+
+## 三、要让"未接入"变可用，只有两条路
+
+1. **接外部因子池管线**（产出 `factor_usage / factor_lifecycle / factor_corr / frc_mine_rules /
+   factor_alert_rules / factor_style_rotation`）——一次性激活生命周期、相关性、预警、风格轮动（含打权）
+2. **本地自建**：
+   - 相关性：需 276 因子全量面板（`data/build_factor_panel_full.py`，当前本机跑不动）
+   - 生命周期：需月度 ICIR 采样历史（health CSV 每天一份，可日积月累后用 3 月斜率判趋势）
+   - 推荐质量：需 pitch 候选带 `factors` 归因（当前三重过滤后 0 只，等机会池真出候选即自动填）
+
+## 四、回归
+
+GET 123 有效项全部通过（113 通过 + 3 数据缺失降级 + 6 遗留 404 + 5 跳过重接口）；
+12 页脚本 0 报错；`/factors` 200。

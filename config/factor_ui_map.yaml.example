@@ -1,0 +1,83 @@
+# 因子页区块契约（★动态化铁律：页面哪些区块"参与决策"、哪些只是展示，全部配置化，代码不写死）
+#
+# 用途：/api/live/factor_ui_status 读本文件 + 探测实际产出文件，返回每个区块的
+#       present（有没有数据）/ drives_decision（是否影响推荐结果）/ needs（缺什么）
+#       前端在区块标题上显示「参与决策 / 仅展示 / 未接入」徽章。
+#
+# drives_decision 判定依据（写死会过期，所以放这里可改）：
+#   true  = 该数据被 factors/opportunities/scan.py、strategy/*、risk/* 等决策路径读取
+#   false = 只有 deck/live_api.py 读取用于渲染（改它不会改变任何推荐）
+sections:
+  # ---------- 净化 Tab（来源：data/factorpool/output/*.json，外部因子池管线产出）----------
+  usage:
+    name: 因子使用覆盖
+    source: data/factorpool/output/factor_usage_*.json
+    drives_decision: false
+    needs: 外部因子池管线产出 factor_usage_*.json
+  lifecycle:
+    name: 因子生命周期
+    source: data/factorpool/output/factor_lifecycle_*.json
+    drives_decision: false
+    needs: 外部因子池管线产出 factor_lifecycle_*.json（需月度 ICIR 历史采样）
+  corr:
+    name: 因子相关性
+    source: data/factorpool/output/factor_corr_*.json
+    drives_decision: false
+    needs: 外部因子池管线产出 factor_corr_*.json（需 276 因子全量面板）
+    note: 目前只作为一次性人工去冗余依据（例：强相关 0.801 的两因子择一），无自动应用
+  frc_rules:
+    name: FRC 挖掘规则
+    source: data/factorpool/output/frc_mine_rules_*.json
+    drives_decision: false
+    needs: 外部因子池管线产出 frc_mine_rules_*.json
+  alert_rules:
+    name: 分级预警规则
+    source: data/factorpool/output/factor_alert_rules_*.json
+    drives_decision: false
+    needs: 外部因子池管线产出 factor_alert_rules_*.json
+  style_rotation:
+    name: 风格轮动
+    source: data/factorpool/output/factor_style_rotation_*.json
+    drives_decision: true
+    needs: 外部因子池管线产出 factor_style_rotation_*.json
+    note: 直接改扫描权重：当前风格 boost ×1.2 / trim ×0.8（缺文件时增强不生效）
+
+  # ---------- 各 Tab 主体 ----------
+  tab_purify:
+    name: 净化分类（A 稳定 / B 反转 / C 噪声）
+    source: data/factorpool/output/health/health_*.csv
+    drives_decision: true
+    needs: data/build_distill_factors.py
+    note: C 类「不进入决策链」、B 类「动态符号」直接决定因子是否参与机会池打分
+  tab_current:
+    name: 当前因子（健康清单）
+    source: data/factorpool/output/factor_manifest_*.json + health/health_*.csv
+    drives_decision: true
+    needs: data/build_distill_factors.py
+    note: ICIR120≥0.5 且 t≥4 → 自动 EXT 名单 → 强因子直通/顶级买点标注
+  tab_risk:
+    name: 风控层（因子风险乘数）
+    source: data/factorpool/output/health/health_*.csv
+    drives_decision: true
+    needs: data/build_distill_factors.py
+    note: 弱有效/失效因子参与机会池分数降权
+  tab_perf:
+    name: 推荐质量（pitch 因子归因 × 远期业绩）
+    source: data/cache/factor_pitch_perf.db
+    drives_decision: false
+    needs: pitch_v2 候选带 factors 归因（当前 scan 三重过滤后 0 只 → 归因为空）
+    note: 只用于复盘展示与知识库输入
+  tab_rank:
+    name: 综合排名（276 因子）
+    source: /api/live/factor_ranking（运行时由因子健康 + 回测归档合成）
+    probe: data/factorpool/output/factor_manifest_*.json
+    drives_decision: false
+    needs: 因子健康 + 回测归档
+    note: 纯展示；排序不参与任何推荐
+  tab_backtest:
+    name: 动态回测
+    source: backtest/bt_runner.py → output/backtest_archive/
+    probe: output/backtest_archive/*.json
+    drives_decision: false
+    needs: bars.db + hist_mv.db
+    note: 结果归档供人看，不回写推荐
