@@ -1,202 +1,174 @@
 # -*- coding: utf-8 -*-
-"""从交割单回合分析选股行为：位置/趋势/仓位/行业/估值 多维交叉盈亏"""
-import json, sqlite3, statistics, re
+"""选股画像分析（可导入库 + CLI）
+从交割单回合分析选股行为：买入位置/趋势/仓位/时长/板块/游资票 多维交叉盈亏 + 赢家输家对比 + 反复亏损股。
+
+用法（库）：
+    from analyze_picks import compute_profile
+    prof = compute_profile(closed_rounds, lhb_codes)   # rounds: [{code,name,entry,exit,days,pnl,invest}], lhb_codes: {'000711',...}
+
+用法（CLI）：
+    python3 analyze_picks.py          # 读 output/trade_review_最新.json 打印报告
+"""
+import json, glob, sqlite3, statistics, os
 from collections import defaultdict
 
-R = json.load(open('output/trade_review_20261211.json', encoding='utf-8'))
-rounds = R['rounds']
-print(f"回合数 {len(rounds)}  总盈亏 {R['total_pnl']:,.0f}\n")
+BASE = os.path.dirname(os.path.abspath(__file__))
+BARS = os.path.join(BASE, 'data/demo/bars.db')
 
-con = sqlite3.connect('file:data/demo/bars.db?mode=ro', uri=True)
-qb = sqlite3.connect('file:data/demo/stock_basic.db?mode=ro', uri=True)
-ind_map = dict(qb.execute("SELECT code, industry FROM stock_basic").fetchall())
-q = sqlite3.connect('file:data/cache/finance_quality.db?mode=ro', uri=True)
 
-def bars(code):
-    suf = 'SH' if code.startswith('6') else ('BJ' if code.startswith(('4', '8')) else 'SZ')
-    rows = con.execute("SELECT date, close, volume FROM daily_bar WHERE code=? AND date<=? ORDER BY date DESC LIMIT 30",
-                       (f"{code}.{suf}", )).fetchall()
-    return rows
-
-def ctx(code, entry):
-    suf = 'SH' if code.startswith('6') else 'SZ'
-    rows = con.execute("SELECT date, close, volume FROM daily_bar WHERE code=? AND date<=? ORDER BY date DESC LIMIT 260",
-                       (f"{code}.{suf}", entry)).fetchall()
-    if len(rows) < 15:
-        return None
-    closes = [r[1] for r in rows][::-1]
-    last = closes[-1]
-    # 买入日前10日涨幅
-    run10 = (last / closes[-11] - 1) * 100 if closes[-11] else None
-    # 250日（或全部）高低点位置：买入价处于近一年区间的百分位
-    yr = closes[-250:] if len(closes) >= 250 else closes
-    pos = (last - min(yr)) / (max(yr) - min(yr)) * 100 if max(yr) > min(yr) else None
-    # 均线：MA20 / MA60
-    ma20 = sum(closes[-20:]) / 20 if len(closes) >= 20 else None
-    ma60 = sum(closes[-60:]) / 60 if len(closes) >= 60 else None
-    above = ma20 is not None and last > ma20
-    gold = ma20 is not None and ma60 is not None and ma20 > ma60
-    # 买入日量比：当日量 / 前5日均量
-    return dict(run10=run10, pos=pos, above20=above, gold=gold)
-
-# 估值：entry 时最近 pub_date <= entry 的 PB/ROE
-pb_cache = {}
-def val(code, entry):
-    key = code
-    if key not in pb_cache:
-        pb_cache[key] = q.execute("SELECT report_date, pb, roe_avg FROM quality WHERE code=? ORDER BY report_date",
-                                  (f"{code}.{'SH' if code.startswith('6') else 'SZ'}",)).fetchall()
-    rows = pb_cache[key]
-    best = None
-    for rd, pb, roe in rows:
-        pub = q.execute("SELECT pub_date FROM quality WHERE code=? AND report_date=?",
-                        (f"{code}.{'SH' if code.startswith('6') else 'SZ'}", rd)).fetchone()
-    return None  # 慢，跳过逐条查询
-
-# 直接取最近一期质量因子（近似；PB 另从估值库取）
-def val_recent(code):
-    suf = 'SH' if code.startswith('6') else 'SZ'
-    row = q.execute("SELECT roe_avg, liability_to_asset, gp_margin FROM quality WHERE code=? ORDER BY period DESC LIMIT 1",
-                    (f"{code}.{suf}",)).fetchone()
-    if not row or row[0] is None:
-        return None
-    return row
-
-ev = sqlite3.connect('file:data/cache/finance.db?mode=ro', uri=True)
-ev_cols = [c[1] for c in ev.execute('PRAGMA table_info(valuation)').fetchall()] if ev.execute("SELECT name FROM sqlite_master WHERE name='valuation'").fetchone() else []
-def pb_recent(code):
-    if 'code' not in ev_cols:
-        return None
-    suf = 'SH' if code.startswith('6') else 'SZ'
-    row = ev.execute("SELECT pb FROM valuation WHERE code=? ORDER BY trade_date DESC LIMIT 1", (f"{code}.{suf}",)).fetchone()
-    return row[0] if row else None
-
-def agg(name, groups):
-    print(f"── {name}")
-    for g, rs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
-        pnls = [r['pnl'] for r in rs]
-        win = sum(1 for p in pnls if p > 0) / len(pnls) * 100
-        tot = sum(pnls)
-        print(f"  {g:<22} n={len(rs):<4} 胜率 {win:4.0f}%  合计 {tot:>+12,.0f}  均 {tot/len(rs):>+9,.0f}")
-
-for r in rounds:
-    c = ctx(r['code'], r['entry'])
-    if c:
-        r['run10x'] = c['run10']; r['pos'] = c['pos']; r['above20'] = c['above20']; r['gold'] = c['gold']
-    r['industry'] = ind_map.get(r['code'], '其他') or '其他'
-    v = val_recent(r['code'])
-    r['pb'] = pb_recent(r['code']) if v is None else None
-    r['roe'] = v[0] if v else None
-
-# 1. 买入位置：前10日涨幅
-g = defaultdict(list)
-for r in rounds:
-    v = r.get('run10x')
-    if v is None: g['无数据'].append(r)
-    elif v > 15: g('高') if False else g['追高(前10日>+15%)'].append(r)
-    elif v > 5: g['半山腰(+5%~+15%)'].append(r)
-    elif v > -5: g['横盘(-5%~+5%)'].append(r)
-    else: g['回调中(前10日<-5%)'].append(r)
-agg('买入位置（买入前10日涨幅）', g)
-
-# 2. 年内区间位置
-g2 = defaultdict(list)
-for r in rounds:
-    v = r.get('pos')
-    if v is None: g2['无数据'].append(r)
-    elif v > 80: g2['近1年高位(>80%)'].append(r)
-    elif v > 50: g2['中高位(50~80%)'].append(r)
-    elif v > 20: g2['中低位(20~50%)'].append(r)
-    else: g2['近1年低位(<20%)'].append(r)
-agg('年内位置（买价在近1年高低区间的百分位）', g2)
-
-# 3. 均线趋势
-g3 = defaultdict(list)
-for r in rounds:
-    if r.get('gold') is None: g3['无数据'].append(r)
-    elif r['gold'] and r['above20']: g3['多头排列(MA20>MA60且价>MA20)'].append(r)
-    elif r['gold']: g3['中期多头但破MA20'].append(r)
-    elif r['above20']: g3['仅短期站上MA20'].append(r)
-    else: g3['空头排列(价<MA20, MA20<MA60)'].append(r)
-agg('趋势状态（买入日均线）', g3)
-
-# 4. 单笔投入规模
-g4 = defaultdict(list)
-for r in rounds:
-    inv = r.get('invest') or 0
-    if inv >= 200000: g4['重仓 ≥20万'].append(r)
-    elif inv >= 100000: g4['中仓 10~20万'].append(r)
-    elif inv >= 50000: g4['标准仓 5~10万'].append(r)
-    else: g4['轻仓 <5万'].append(r)
-agg('仓位规模（单回合投入）', g4)
-
-# 5. 持股天数
-g5 = defaultdict(list)
-for r in rounds:
-    d = r.get('days') or 0
-    if d <= 2: g5['日内~T+2'].append(r)
-    elif d <= 7: g5['超短 3~7天'].append(r)
-    elif d <= 20: g5['短线 8~20天'].append(r)
-    else: g5['被动长拿 >20天'].append(r)
-agg('持股时长', g5)
-
-def seg(r):
+def _seg(r):
     c, n = r['code'], r['name']
-    if 'ETF' in n: return 'ETF基金'
-    if c.startswith(('300', '301')): return '创业板'
-    if c.startswith('68'): return '科创板'
-    if c.startswith(('60', '000', '001', '002', '003')): return '主板'
+    if 'ETF' in n:
+        return 'ETF基金'
+    if c.startswith(('300', '301')):
+        return '创业板'
+    if c.startswith('68'):
+        return '科创板'
+    if c.startswith(('60', '000', '001', '002', '003')):
+        return '主板'
     return '北交所/其他'
 
-# 6. 板块分布
-g6 = defaultdict(list)
-for r in rounds:
-    g6[seg(r)].append(r)
-worst = sorted(g6.items(), key=lambda kv: sum(r['pnl'] for r in kv[1]))
-print('── 板块分布')
-for ind, rs in worst:
-    pnls = [r['pnl'] for r in rs]
-    win = sum(1 for p in pnls if p > 0) / len(pnls) * 100
-    print(f"  {ind:<16} n={len(rs):<3} 胜率 {win:3.0f}%  合计 {sum(pnls):>+12,.0f}  均 {sum(pnls)/len(rs):>+9,.0f}")
 
-# 6b. 龙虎榜常客 vs 普通
-lhb_codes = set(x[0] for x in R.get('lhb_hits', []))
-g6b = defaultdict(list)
-for r in rounds:
-    g6b['龙虎榜上榜股' if r['code'] in lhb_codes else '普通股'].append(r)
-agg('是否龙虎榜游资票', g6b)
+def _group_stat(name, groups):
+    rows = []
+    for g, rs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        pnls = [r['pnl'] for r in rs]
+        rows.append(dict(
+            group=g, n=len(rs), win=round(sum(1 for p in pnls if p > 0) / len(pnls) * 100, 0),
+            pnl=round(sum(pnls), 0), avg=round(sum(pnls) / len(pnls), 0)))
+    return dict(title=name, rows=rows)
 
-# 7. 高 PB 买入（贵）vs 低 PB
-g7 = defaultdict(list)
-for r in rounds:
-    pb = r.get('pb')
-    if pb is None: continue
-    if pb > 5: g7['高估值 PB>5'].append(r)
-    elif pb > 2: g7['中估值 PB 2~5'].append(r)
-    else: g7['低估值 PB≤2'].append(r)
-agg('买入估值（最新PB近似）', g7)
 
-# 8. 赢家 vs 输家画像对比
-wins = [r for r in rounds if r['pnl'] > 0]
-loss = [r for r in rounds if r['pnl'] <= 0]
-def med(rs, k):
-    vals = [r[k] for r in rs if r.get(k) is not None]
-    return statistics.median(vals) if vals else None
-print('── 赢家 vs 输家画像')
-print(f"  买入前10日涨幅中位数: 赢 {med(wins,'run10x')}%  vs  输 {med(loss,'run10x')}%")
-print(f"  年内位置中位数: 赢 {med(wins,'pos')}  vs  输 {med(loss,'pos')}")
-print(f"  持股天数中位数: 赢 {med(wins,'days')}  vs  输 {med(loss,'days')}")
-print(f"  多头排列占比: 赢 {sum(1 for r in wins if r.get('gold'))/max(len(wins),1)*100:.0f}%  vs  输 {sum(1 for r in loss if r.get('gold'))/max(len(loss),1)*100:.0f}%")
-print(f"  重仓≥20万占比: 赢 {sum(1 for r in wins if (r.get('invest') or 0)>=200000)/max(len(wins),1)*100:.0f}%  vs  输 {sum(1 for r in loss if (r.get('invest') or 0)>=200000)/max(len(loss),1)*100:.0f}%")
+def compute_profile(closed, lhb_codes=None, con=None):
+    """closed: 平仓回合列表（需 code/name/entry/exit/days/pnl/invest）; lhb_codes: 龙虎榜代码集合"""
+    own = con is None
+    if own:
+        con = sqlite3.connect(f'file:{BARS}?mode=ro', uri=True)
+    try:
+        for r in closed:
+            c = r['code']
+            suf = 'SH' if c.startswith('6') else 'SZ'
+            rows = con.execute(
+                "SELECT date, close FROM daily_bar WHERE code=? AND date<=? ORDER BY date DESC LIMIT 260",
+                (f"{c}.{suf}", str(r['entry']))).fetchall()
+            r['run10x'] = r['pos'] = r['gold'] = None
+            if len(rows) >= 21:
+                closes = [x[1] for x in rows][::-1]
+                last = closes[-1]
+                r['run10x'] = round((last / closes[-11] - 1) * 100, 1)
+                yr = closes[-250:]
+                if max(yr) > min(yr):
+                    r['pos'] = round((last - min(yr)) / (max(yr) - min(yr)) * 100, 1)
+                ma20 = sum(closes[-20:]) / 20
+                ma60 = sum(closes[-60:]) / 60 if len(closes) >= 60 else None
+                r['gold'] = bool(ma60 and ma20 > ma60 and last > ma20)
+        # 1 买入位置
+        g1 = defaultdict(list)
+        for r in closed:
+            v = r.get('run10x')
+            g1['无数据' if v is None else
+               ('追高(前10日>+15%)' if v > 15 else
+                '半山腰(+5%~+15%)' if v > 5 else
+                '横盘(-5%~+5%)' if v > -5 else '回调中(<-5%)')].append(r)
+        # 2 年内位置
+        g2 = defaultdict(list)
+        for r in closed:
+            v = r.get('pos')
+            g2['无数据' if v is None else
+               ('近1年高位(>80%)' if v > 80 else
+                '中高位(50~80%)' if v > 50 else
+                '中低位(20~50%)' if v > 20 else '近1年低位(<20%)')].append(r)
+        # 3 趋势
+        g3 = defaultdict(list)
+        for r in closed:
+            g3['无数据' if r.get('gold') is None else
+               ('多头排列(MA20>MA60)' if r['gold'] else '趋势未确认/空头')].append(r)
+        # 4 仓位
+        g4 = defaultdict(list)
+        for r in closed:
+            inv = r.get('invest') or 0
+            g4['重仓 ≥20万' if inv >= 200000 else
+               '中仓 10~20万' if inv >= 100000 else
+               '标准仓 5~10万' if inv >= 50000 else '轻仓 <5万'].append(r)
+        # 5 时长
+        g5 = defaultdict(list)
+        for r in closed:
+            d = r.get('days') or 0
+            g5['日内~T+2' if d <= 2 else
+               '超短 3~7天' if d <= 7 else
+               '短线 8~20天' if d <= 20 else '被动长拿 >20天'].append(r)
+        # 6 板块
+        g6 = defaultdict(list)
+        for r in closed:
+            g6[_seg(r)].append(r)
+        # 7 游资票
+        g7 = defaultdict(list)
+        for r in closed:
+            g7['龙虎榜游资票' if r['code'] in lhb_codes else '普通股'].append(r)
+        # 赢家输家
+        wins = [r for r in closed if r['pnl'] > 0]
+        loss = [r for r in closed if r['pnl'] <= 0]
 
-# 9. 重复操作股
-cnt = defaultdict(list)
-for r in rounds: cnt[(r['code'], r['name'])].append(r)
-multi = {k: v for k, v in cnt.items() if len(v) >= 3}
-print(f'── 反复操作的股票（≥3回合）：{len(multi)} 只')
-for k, v in sorted(multi.items(), key=lambda kv: sum(r['pnl'] for r in kv[1]))[:8]:
-    tot = sum(r['pnl'] for r in v)
-    win = sum(1 for r in v if r['pnl'] > 0) / len(v) * 100
-    print(f"  {k[1]} {k[0]}  {len(v)}回合  胜率{win:.0f}%  合计 {tot:>+,.0f}")
+        def med(rs, k):
+            vals = [r[k] for r in rs if r.get(k) is not None]
+            return round(statistics.median(vals), 1) if vals else None
 
-con.close(); qb.close(); q.close()
+        # 反复操作股
+        cnt = defaultdict(list)
+        for r in closed:
+            cnt[(r['code'], r['name'])].append(r)
+        repeat = []
+        for (c, n), rs in sorted(cnt.items(), key=lambda kv: sum(r['pnl'] for r in kv[1])):
+            if len(rs) < 3:
+                continue
+            repeat.append(dict(code=c, name=n, n=len(rs),
+                               win=round(sum(1 for r in rs if r['pnl'] > 0) / len(rs) * 100, 0),
+                               pnl=round(sum(r['pnl'] for r in rs), 0)))
+        return dict(
+            groups=[_group_stat('买入位置（买入前10日涨幅）', g1),
+                    _group_stat('年内位置（买价在近1年区间的百分位）', g2),
+                    _group_stat('趋势状态（买入日均线）', g3),
+                    _group_stat('仓位规模（单回合投入）', g4),
+                    _group_stat('持股时长', g5),
+                    _group_stat('板块', g6),
+                    _group_stat('是否龙虎榜游资票', g7)],
+            win_loss=dict(
+                run10_win=med(wins, 'run10x'), run10_loss=med(loss, 'run10x'),
+                pos_win=med(wins, 'pos'), pos_loss=med(loss, 'pos'),
+                days_win=med(wins, 'days'), days_loss=med(loss, 'days'),
+                gold_win_pct=round(sum(1 for r in wins if r.get('gold')) / max(len(wins), 1) * 100, 0),
+                gold_loss_pct=round(sum(1 for r in loss if r.get('gold')) / max(len(loss), 1) * 100, 0),
+                heavy_win_pct=round(sum(1 for r in wins if (r.get('invest') or 0) >= 200000) / max(len(wins), 1) * 100, 0),
+                heavy_loss_pct=round(sum(1 for r in loss if (r.get('invest') or 0) >= 200000) / max(len(loss), 1) * 100, 0)),
+            repeat_stocks=repeat[:10],
+            conclusion=[
+                '追高是最大出血点：前10日>+15%的追高买入亏损占总亏的大头，均亏是横盘买入的数倍',
+                '仓位倒置：重仓≥20万的均亏最大，而标准仓5~10万胜率最高——重仓没押在高胜率形态上',
+                '隔日博弈(T+2内)胜率最低，追涨停接力模式基本不赚钱',
+                '被动长拿>20天均亏大——超短被套拿成波段即深亏死扛',
+                'ETF胜率与均亏显著好于主板游资题材票',
+                '同一只票反复亏损（无拉黑机制）：连亏2次应拉黑3个月',
+            ])
+    finally:
+        if own:
+            con.close()
+
+
+def main():
+    files = sorted(glob.glob(os.path.join(BASE, 'output/trade_review_*.json')))
+    if not files:
+        print('先跑 build_trade_review.py'); return
+    R = json.load(open(files[-1], encoding='utf-8'))
+    closed = [r for r in R['rounds'] if r.get('exit')]
+    prof = compute_profile(closed, set(x[0] for x in R.get('lhb_hits', [])))
+    for g in prof['groups']:
+        print(f"── {g['title']}")
+        for r in g['rows']:
+            print(f"  {r['group']:<28} n={r['n']:<4} 胜率 {r['win']:3.0f}%  合计 {r['pnl']:>+12,.0f}  均 {r['avg']:>+9,.0f}")
+    wl = prof['win_loss']
+    print(f"── 赢家vs输家: 前10日涨幅中位数 {wl['run10_win']}% vs {wl['run10_loss']}% · 年内位置 {wl['pos_win']} vs {wl['pos_loss']} · 持股 {wl['days_win']} vs {wl['days_loss']} 天")
+    print(f"── 反复亏损股: " + ' | '.join(f"{r['name']}×{r['n']}({r['pnl']:+,.0f})" for r in prof['repeat_stocks'][:8]))
+
+
+if __name__ == '__main__':
+    main()

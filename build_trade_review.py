@@ -8,6 +8,8 @@ import sqlite3, json, glob, os
 from collections import defaultdict
 from datetime import datetime, date
 
+from analyze_picks import compute_profile
+
 UP = "/root/uploads/"
 OUT = "/tmp/dsh/extracted/DSHQuant/output"
 BARS = "/tmp/dsh/extracted/DSHQuant/data/demo/bars.db"
@@ -196,6 +198,12 @@ def main():
                 if n: lhb_hits.append((c, n))
             con.close()
         except Exception: pass
+    # ★选股画像（可导入模块 analyze_picks.compute_profile，每次重跑自动更新）
+    pick_profile = None
+    try:
+        pick_profile = compute_profile([r for r in enriched], {c for c, _ in lhb_hits})
+    except Exception as _e:
+        log(f"选股画像计算失败（不阻塞主报告）: {_e}")
     rep = dict(
         asof=time.strftime('%Y-%m-%d %H:%M'), n_trades=len(trades), n_rounds=len(closed),
         win_rate=round(win_rate, 1), n_win=len(wins), n_loss=len(losses),
@@ -205,7 +213,7 @@ def main():
         avg_days=round(sum(r['days'] for r in closed)/len(closed), 1) if closed else 0,
         max_dd=round(mdd, 2), equity_curve=curve,
         rounds=sorted(enriched, key=lambda x: x['pnl']),
-        findings=findings, lhb_hits=lhb_hits)
+        findings=findings, lhb_hits=lhb_hits, pick_profile=pick_profile)
     os.makedirs(OUT, exist_ok=True)
     json.dump(rep, open(f'{OUT}/trade_review_{time.strftime("%Y%m%d")}.json', 'w'), ensure_ascii=False, indent=1)
     log(f"胜率 {win_rate:.0f}% · 盈亏比 {plr} · 总盈亏 {tot_pnl:,.0f} · 最大回撤 {mdd:,.0f}")

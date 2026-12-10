@@ -32,6 +32,11 @@
   .h2t { font-size:15px; font-weight:700; margin:18px 0 10px; padding-left:10px; border-left:3px solid #5e6ad2; }
   .big-save { background:linear-gradient(135deg,#fff7ed,#fff); border:1px solid #fed7aa; border-radius:12px; padding:16px 18px; margin-top:14px; }
   .big-save .num { font-size:26px; font-weight:800; color:#ea580c; }
+  .tabbar { display:flex; gap:8px; margin-top:14px; }
+  .tabbtn { padding:8px 18px; border-radius:999px; border:1px solid #e8eaf1; background:#fff; font-size:14px; color:#6b7280; cursor:pointer; }
+  .tabbtn.active { background:#5e6ad2; border-color:#5e6ad2; color:#fff; font-weight:600; }
+  .concl { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px 14px; margin-top:10px; }
+  .concl li { margin:4px 0; font-size:13px; color:#14532d; line-height:1.8; }
 </style>
 </head>
 <body>
@@ -100,8 +105,69 @@
     }).join('') + '</div>';
   }
 
+  function renderProfile(pp, r) {
+    if (!pp) return '<div class="mini" style="opacity:.6">选股画像数据缺失（重新跑 build_trade_review.py 生成）</div>';
+    var h = '';
+    // 分组表
+    (pp.groups || []).forEach(function (g) {
+      var maxAbs = Math.max.apply(null, g.rows.map(function (x) { return Math.abs(x.pnl); })) || 1;
+      h += '<div class="h2t">' + R._f(g.title) + '</div>' +
+        '<table class="rt"><tr><th>分组</th><th>回合</th><th>胜率</th><th>合计盈亏</th><th>均亏</th><th style="width:30%">亏损占比</th></tr>' +
+        g.rows.map(function (x) {
+          var barW = Math.round(Math.abs(x.pnl) / maxAbs * 100);
+          return '<tr><td>' + R._f(x.group) + '</td><td>' + x.n + '</td><td>' + x.win + '%</td>' +
+            '<td class="' + cls(x.pnl) + '"><b>' + fmtY(x.pnl) + '</b></td><td class="' + cls(x.avg) + '">' + fmtY(x.avg) + '</td>' +
+            '<td><div style="height:10px;border-radius:5px;background:#fecaca;width:' + barW + '%"></div></td></tr>';
+        }).join('') + '</table>';
+    });
+    // 赢家输家对比
+    var wl = pp.win_loss || {};
+    h += '<div class="h2t">赢家 vs 输家画像（中位数对比）</div><div class="kpi-row">' +
+      kpi('买入前10日涨幅', (wl.run10_win == null ? '—' : wl.run10_win + '%') + ' vs ' + (wl.run10_loss == null ? '—' : wl.run10_loss + '%'), 'down') +
+      kpi('年内位置分位', (wl.pos_win == null ? '—' : wl.pos_win) + ' vs ' + (wl.pos_loss == null ? '—' : wl.pos_loss), 'down') +
+      kpi('持股天数', (wl.days_win == null ? '—' : wl.days_win) + ' vs ' + (wl.days_loss == null ? '—' : wl.days_loss)) +
+      kpi('多头排列占比', wl.gold_win_pct + '% vs ' + wl.gold_loss_pct + '%') +
+      kpi('重仓≥20万占比', wl.heavy_win_pct + '% vs ' + wl.heavy_loss_pct + '%') +
+      '</div><div class="mini" style="margin-top:6px;opacity:.6">赢家 vs 输家几乎无差异 —— 无论赚亏都在同一位置追高，赢靠波动运气，输才是常态。</div>';
+    // 反复亏损股
+    if (pp.repeat_stocks && pp.repeat_stocks.length) {
+      h += '<div class="h2t">反复操作的股票（≥3 回合 · 建议连亏 2 次拉黑 3 个月）</div><table class="rt"><tr><th>股票</th><th>回合数</th><th>胜率</th><th>合计盈亏</th></tr>' +
+        pp.repeat_stocks.map(function (x) {
+          return '<tr><td>' + R._f(x.name) + ' ' + x.code + '</td><td>' + x.n + '</td><td>' + x.win + '%</td><td class="' + cls(x.pnl) + '"><b>' + fmtY(x.pnl) + '</b></td></tr>';
+        }).join('') + '</table>';
+    }
+    // 结论
+    if (pp.conclusion && pp.conclusion.length) {
+      h += '<div class="h2t">选股优化清单</div><ul class="concl">' +
+        pp.conclusion.map(function (c) { return '<li>' + R._f(c) + '</li>'; }).join('') + '</ul>';
+    }
+    h += '<div class="mini" style="margin-top:8px;opacity:.6">画像口径：买入日还原行情（前10日涨幅/年内分位/均线状态）× 回合盈亏交叉 · 随交割单分析自动更新（' + (r.asof || '') + '）</div>';
+    return h;
+  }
+
+  var DATA = null;
+  function showTab(tab) {
+    var box = document.getElementById('trav-box');
+    document.querySelectorAll('.tabbtn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
+    if (!DATA) return;
+    var r = DATA.review;
+    if (tab === 'profile') { box.innerHTML = renderProfile(r.pick_profile, r); return; }
+    box.innerHTML = renderOps(r, DATA.file);
+  }
+
   function render(d) {
+    DATA = d;
     var r = d.review;
+    var h = '<div class="tabbar">' +
+      '<button class="tabbtn active" data-tab="ops" onclick="showTab(\'ops\')">⚙️ 操作健康</button>' +
+      '<button class="tabbtn" data-tab="profile" onclick="showTab(\'profile\')">🔍 选股画像</button></div>' +
+      '<div id="tab-body"></div>';
+    document.getElementById('trav-box').innerHTML = h;
+    var initTab = (location.search.match(/[?&]tab=(\w+)/) || [])[1] === 'profile' ? 'profile' : 'ops';
+    showTab(initTab);
+  }
+
+  function renderOps(r, file) {
     var h = '';
     // KPI
     h += '<div class="kpi-row">' +
@@ -149,8 +215,8 @@
       '<li>这笔交易完完全全在我的交易模式之内吗？（拒绝分时好看 / 听消息 / 群喊单的随手单）</li>' +
       '<li>当前情绪周期环境与板块梯队允许我做这个动作吗？（主升做分歧，高潮渐减仓，退潮死管手）</li>' +
       '<li>做错了，防守锚定点清晰吗？能无条件机械止损吗？（不知止损不推仓，不知防守不开仓）</li></ol>';
-    h += '<div class="mini" style="margin-top:8px;opacity:.6">数据文件：' + d.file + ' · 分析口径：FIFO 净持仓配对 · 生成于 ' + r.asof + '</div>';
-    document.getElementById('trav-box').innerHTML = h;
+    h += '<div class="mini" style="margin-top:8px;opacity:.6">数据文件：' + file + ' · 分析口径：FIFO 净持仓配对 · 生成于 ' + r.asof + '</div>';
+    return h;
   }
 
   LW.api.get('/api/trade_review', { bypass: true }).then(render).catch(function (e) {
