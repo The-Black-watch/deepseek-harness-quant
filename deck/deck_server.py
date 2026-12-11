@@ -186,6 +186,7 @@ def _sector_err(e) -> str:
 class Handler(BaseHTTPRequestHandler):
     # ★2026-08-10 个股检测缓存（类变量：跨请求共享；每请求实例会重置实例属性）
     _sc_cache = {}
+    _rt_cache = {}   # ★2026-12-11 实时行情缓存（30s）
 
     def log_message(self, fmt, *args):
         sys.stderr.write(f"[deck] {self.address_string()} {fmt % args}\n")
@@ -809,6 +810,41 @@ class Handler(BaseHTTPRequestHandler):
                                         "n_ai_pool": len(ai_entries)})
             except Exception as e:
                 return self._send_json({"error": str(e)}, 500)
+        if path == "/api/realtime_quotes":   # ★2026-12-11 盘中实时行情（腾讯源，日线收盘后才有——盘中涨幅靠这里）
+            try:
+                import urllib.parse as _up, urllib.request as _urq
+                _q = _up.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                codes = [c for c in ((_q.get("codes") or [""])[0].split(",")) if c][:50]
+                if not codes:
+                    return self._send_json({"ok": False, "error": "需要 ?codes=600127.SH,000823.SZ"}, 400)
+                _now = time.time()
+                _cached = self._rt_cache.get(",".join(codes))
+                if _cached and _now - _cached[0] < 30:
+                    return self._send_json(_cached[1])
+
+                def _sym(c):
+                    s = c.split(".")[0]
+                    suf = c.split(".")[1].upper() if "." in c else ("SH" if s.startswith(("6", "5", "9")) else "SZ")
+                    return ("sh" if suf == "SH" else "bj" if suf == "BJ" else "sz") + s
+
+                url = "https://qt.gtimg.cn/q=" + ",".join(_sym(c) for c in codes)
+                req = _urq.Request(url, headers={"Referer": "https://gu.qq.com/"})
+                raw = _urq.urlopen(req, timeout=8).read().decode("gbk", "ignore")
+                out = {}
+                import re as _re
+                for m in _re.finditer(r'v_(?:sh|sz|bj)(\d{6})="([^"]*)"', raw):
+                    f = m.group(2).split("~")
+                    if len(f) > 32 and f[3]:
+                        try:
+                            out[m.group(1)] = {"name": f[1], "price": float(f[3]), "preclose": float(f[4]),
+                                               "pct": float(f[32]), "time": f[30]}
+                        except (ValueError, IndexError):
+                            pass
+                _r = {"ok": True, "quotes": out, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+                self._rt_cache[",".join(codes)] = (_now, _r)
+                return self._send_json(_r)
+            except Exception as e:
+                return self._send_json({"ok": False, "error": f"实时行情源失败: {e}"}, 200)
         if path == "/api/pitch_track_pools":   # ★2026-08-15 主观多池远期：5 池分组汇总（A/B/C/D + 牛散按决策者）
             try:
                 sys.path.insert(0, str(BASE))

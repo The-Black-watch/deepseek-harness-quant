@@ -39,7 +39,7 @@
 <div id="sidebar"></div>
 <div class="v2-wrap">
   <div class="v2-h"><span class="bar"></span><h1>主观多池远期</h1><span class="sub">5 池并列（A/B/C/D + 牛散主观）· 决策者分组远期验证</span></div>
-  <div class="mini" style="opacity:.7">所有入池标的按入池日 T+1 对齐，远期收益（T+1/5/20/60 交易日）自动跟踪 ｜ 牛散决策 = 控制页对话自动结构化入池（决策者/决策时间/标的/动作）</div>
+  <div class="mini" style="opacity:.7">所有入池标的按入池日 T+1 对齐，远期收益（T+1/5/20/60 交易日）自动跟踪 ｜ 牛散决策 = 控制页对话自动结构化入池（决策者/决策时间/标的/动作）｜ T+1/T+5 为**已收盘交易日**的收益（日线收盘后更新）；盘中涨幅见「今日实时」列</div>
 
   <div class="pt-kpis" id="pt-kpis"><div class="pt-kpi"><div class="k">加载中…</div></div></div>
 
@@ -86,8 +86,24 @@
     LW.api.get('/api/pitch_track').then(function (d) {
       var es = (d.entries || []).filter(function (e) { return e.pool_type; });   // 过滤 pool_type=null 旧批次
       var box = document.getElementById('fwd-box');
+      /* ★2026-12-11 盘中实时行情：日线收盘后才更新（库内最新 = 上一交易日），当日涨幅靠实时接口补 */
+      var rtMap = {};
+      function loadRt() {
+        var codes = es.map(function (e) { return e.code; }).filter(Boolean).slice(0, 50);
+        if (!codes.length) return Promise.resolve();
+        return LW.api.get('/api/realtime_quotes?codes=' + encodeURIComponent(codes.join(',')), { retry: 0, timeout: 6000 })
+          .then(function (rt) { if (rt && rt.quotes) rtMap = rt.quotes; })
+          .catch(function () { /* 实时源失败静默降级：列显示 — */ });
+      }
       function ret(v) { return (v != null && !isNaN(v)) ? '<b style="color:' + R.color(v) + '">' + (v * 100).toFixed(1) + '%</b>' : '<span style="opacity:.35">—</span>'; }
       function wp(v) { return (v != null && !isNaN(v)) ? (v * 100).toFixed(0) + '%' : '<span style="opacity:.35">—</span>'; }
+      /* 实时单元格：现价 + 盘中涨跌%（涨红跌绿）；数据源失败/停牌显示 — */
+      function rtCell(rt) {
+        if (!rt || rt.pct == null) return '<span style="opacity:.35">—</span>';
+        var up = rt.pct >= 9.9 ? ' <span style="color:#dc2626;font-weight:700">涨停</span>' : '';
+        return '<b style="color:' + R.color(rt.pct) + '">' + (rt.pct > 0 ? '+' : '') + rt.pct.toFixed(2) + '%</b>' +
+          '<span class="mini" style="opacity:.55;margin-left:4px">' + rt.price.toFixed(2) + '</span>' + up;
+      }
       function poolStat(list) {
         var h = { t1: [], t5: [], t20: [], t60: [] };
         list.forEach(function (e) { var f = e.fwd || {}; ['t1', 't5', 't20', 't60'].forEach(function (k) { if (f[k] && f[k].ret != null) h[k].push(f[k].ret); }); });
@@ -128,16 +144,18 @@
         '<div class="fwd-tabs" id="fwd-tabs"></div>' +
         '<div id="fwd-detail"></div>';
       var curPool = 'all';
-      function detailRows(list) {
+          function detailRows(list) {
         return list.map(function (o) {
           var f = o.fwd || {};
           var typeTxt = R.otypeCN && R.otypeCN[o.otype] ? R.otypeCN[o.otype] : o.otype;
           var niuTxt = o.pool_type === 'niu_select' ? (o.persona_name ? ' · ' + o.persona_name : '') : '';
+          var c6 = String(o.code || '').split('.')[0];
           return '<tr><td><b>' + R._f(o.code) + '</b> ' + R._f(o.name).slice(0, 6) + niuTxt + '</td>' +
             '<td><span class="vtag" style="background:rgba(94,106,210,.12);color:#8b5cf6">' + R._f(typeTxt) + '</span></td>' +
             '<td class="td-num">' + R._f(o.entry_date) + '</td>' +
             '<td class="td-num">' + ret(f.t1 && f.t1.ret) + '</td><td class="td-num">' + ret(f.t5 && f.t5.ret) + '</td>' +
             '<td class="td-num">' + ret(f.t20 && f.t20.ret) + '</td><td class="td-num">' + ret(f.t60 && f.t60.ret) + '</td>' +
+            '<td class="td-num">' + rtCell(rtMap[c6]) + '</td>' +
             '<td>' + stopTxt(o.stop_plan, o.otype) + '</td></tr>';
         }).join('');
       }
@@ -158,7 +176,7 @@
         document.getElementById('fwd-detail').innerHTML =
           '<div class="mini" style="font-weight:600;margin:4px 0 6px">' + (curPool === 'all' ? '全部明细' : poolLabel(curPool) + ' 明细') +
             ' <span style="color:var(--muted);font-weight:400">' + list.length + ' 条</span></div>' +
-          (rows ? '<table class="pt-table pt-detail-table"><thead><tr><th>股票</th><th>类型</th><th style="text-align:right">入池日</th><th style="text-align:right">T+1</th><th style="text-align:right">T+5</th><th style="text-align:right">T+20</th><th style="text-align:right">T+60</th><th>止损逻辑</th></tr></thead><tbody>' + rows + '</tbody></table>'
+          (rows ? '<table class="pt-table pt-detail-table"><thead><tr><th>股票</th><th>类型</th><th style="text-align:right">入池日</th><th style="text-align:right">T+1</th><th style="text-align:right">T+5</th><th style="text-align:right">T+20</th><th style="text-align:right">T+60</th><th style="text-align:right">今日实时</th><th>止损逻辑</th></tr></thead><tbody>' + rows + '</tbody></table>'
                 : '<div class="mini" style="padding:10px 0;opacity:.6">该池暂无数据（入池后自动出现）</div>');
       }
       var tabsEl = document.getElementById('fwd-tabs');
@@ -170,7 +188,8 @@
         renderDetail();
       });
       renderTabs();
-      renderDetail();
+      renderDetail();          // 先按日线数据渲染（不阻塞）
+      loadRt().then(function () { renderDetail(); });   // 实时行情到达后补「今日实时」列
     }).catch(function (e) { document.getElementById('fwd-box').innerHTML = '<div class="mini" style="color:var(--red)"> ' + e + '</div>'; });
   }
   try { R.loadEnums(); } catch (e) {}
