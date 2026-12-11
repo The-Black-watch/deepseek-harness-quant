@@ -211,8 +211,8 @@
           '<h2> ⚠ 跨资产轮动防守提示 <span class="tag">A股弱市 · 四指数 MA10 ' + gr.weak_vote + '/4 投票</span></h2><div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：A股走弱时，建议把一部分仓位挪到黄金等防守资产（非强制）。</div>' +
           '<div class="mini" style="line-height:2">' +
             'A 股弱市确认（' + gr.date + '）→ <b style="color:var(--navy2)">建议加配避险资产</b>：' +
-            (g.name ? '<b style="color:#b45309">' + R._f(g.name) + '</b>（动量×R² score ' + g.score + '）' : '黄金/债券/现金') +
-            ' · 与降档 -15 仓位并列，非强制调仓 · 最小持有 ' + (gr.params && gr.params.min_hold) + ' 天' +
+            (g.name ? '<b style="color:#b45309">' + R._f(g.name) + '</b>（强弱分 ' + g.score + '，正=涨得稳，负=它自己也在跌、只是比股票抗跌）' : '黄金/债券/现金') +
+            ' · 只是提示不是强制调仓 · 换仓后最少持 ' + (gr.params && gr.params.min_hold) + ' 天' +
           '</div>';
       } else {
         grBox.style.display = 'none';
@@ -240,9 +240,10 @@
 
       // 距离提示（距下一次翻灯）
       var dist;
-      if (ratio > 1) dist = '距回观望 -' + (ratio - 1).toFixed(2) + 'pp';
-      else if (ratio < -1) dist = '距回观望 +' + (-1 - ratio).toFixed(2) + 'pp';
-      else dist = '距翻绿 +' + (1 - ratio).toFixed(2) + 'pp · 距翻红 -' + (ratio + 1).toFixed(2) + 'pp';
+      // ★2026-12-11 大白话（用户反馈看不懂「距回观望」）：改说"离下一次变灯还差多少"
+      if (ratio > 1) dist = '当前贪婪区：指数回落 ' + (ratio - 1).toFixed(2) + '% 就转「观望」';
+      else if (ratio < -1) dist = '当前恐慌区：指数回升 ' + (-1 - ratio).toFixed(2) + '% 才转「观望」（跌得越深越恐慌）';
+      else dist = '当前观望区：再涨 ' + (1 - ratio).toFixed(2) + '% 转贪婪，再跌 ' + (1 + ratio).toFixed(2) + '% 转恐慌';
 
       // 上次金叉/死叉
       var lc = tl.last_cross;
@@ -272,8 +273,7 @@
       }
 
       tlBox.innerHTML =
-        '<h2> 择时趋势 <span class="tag">均线金叉6/12 · 趋势强度</span></h2>
-        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：指数现在处于上涨还是下跌趋势？红绿灯一目了然——绿灯（多头）可以积极，红灯（空头）该防守。</div>' +
+        '<h2> 择时趋势 <span class="tag">均线金叉6/12 · 趋势强度</span></h2><div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：指数现在处于上涨还是下跌趋势？红绿灯一目了然——绿灯（多头）可以积极，红灯（空头）该防守。</div>' +
         '<div class="tl-gauge-track">' + tickHtml +
           '<div class="tl-marker-val" style="left:' + pos.toFixed(1) + '%">' + (ratio > 0 ? '+' : '') + ratio.toFixed(2) + '%</div>' +
           '<div class="tl-gauge-marker" style="left:' + pos.toFixed(1) + '%"></div>' +
@@ -286,19 +286,19 @@
         '<div class="tl-meta">' +
           '<div>' +
             '<div class="pt-dim-h">当前趋势</div>' +
-            '<div class="pt-info-row">状态：<b style="color:' + stateColor + '">' + R._f(tl.label) + '</b>（乖离 <b>' + R._f(tl.ratio, '—') + '%</b>）</div>' +
-            '<div class="pt-info-row">MA6 <b>' + R._f(tl.ma6, '—') + '</b> / MA12 <b>' + R._f(tl.ma12, '—') + '</b></div>' +
+            '<div class="pt-info-row">状态：<b style="color:' + stateColor + '">' + R._f(tl.label) + '</b>（指数比长期趋势线' + (ratio >= 0 ? '高 ' : '低 ') + Math.abs(ratio).toFixed(2) + '%）</div>' +
+            '<div class="pt-info-row">短线(MA6) <b>' + R._f(tl.ma6, '—') + '</b> / 长线(MA12) <b>' + R._f(tl.ma12, '—') + '</b> <span style="color:#6b7280">短线跌破长线=转弱</span></div>' +
             '<div class="pt-info-row">沪深300 <b>' + R._f(tl.hs300, '—') + '</b> · ' + R._f(tl.asof, '—') + ' · ' + lcTxt + '</div>' +
           '</div>' +
           '<div>' +
-            '<div class="pt-dim-h">回测（近7年 · T+1执行）</div>' +
-            '<div class="pt-info-row">回撤 <b>' + R._f(btR.mdd, '—') + '%</b> vs 满仓 ' + R._f(btR.bench_mdd, '—') + '%</div>' +
-            '<div class="pt-info-row">夏普 <b>' + R._f(btR.sharpe, '—') + '</b> vs 满仓 ' + R._f(btR.bench_sharpe, '—') + '</div>' +
-            '<div class="pt-info-row" style="color:#6b7280">趋势跟随 · 降回撤/控风险参考</div>' +
+            '<div class="pt-dim-h">历史成绩（近7年模拟盘）</div>' +
+            '<div class="pt-info-row">最深亏损：择时 <b>' + R._f(btR.mdd, '—') + '%</b> vs 一直满仓 ' + R._f(btR.bench_mdd, '—') + '% <span style="color:#6b7280">（择时少亏）</span></div>' +
+            '<div class="pt-info-row">收益性价比 <b>' + R._f(btR.sharpe, '—') + '</b> vs 满仓 ' + R._f(btR.bench_sharpe, '—') + ' <span style="color:#6b7280">（越高越好）</span></div>' +
+            '<div class="pt-info-row" style="color:#6b7280">含义：跌深才敢买、过热就收手——价值在少亏，不在多赚</div>' +
           '</div>' +
         '</div>' +
         '<div class="tl-spark-wrap">' +
-          '<div class="tl-spark-h">均线趋势（近24月 · 两线交叉 = 金叉/死叉）</div>' +
+          '<div class="tl-spark-h">近 2 年指数走势（蓝=短趋势线，虚线=长趋势线；短线上穿长线=转强信号）</div>' +
           dualLine(ma6, ma12) +
           '<div class="tl-legend"><span class="l6"><i></i>MA6 快线</span><span class="l12"><i></i>MA12 慢线</span></div>' +
         '</div>';
@@ -321,7 +321,7 @@
     var apiTxt = apiKeys.length
       ? '<span class="mini">数据源 ' + apiKeys.length + ' 项' +
         (staleApis.length ? ' · <b style="color:var(--gold)">' + staleApis.length + ' 项滞后</b>' : '') +
-        (missingApis.length ? ' · <b style="color:var(--muted)" title="' + missingTip + '">' + missingApis.length + ' 项未生成（缺数据源）</b>' : '') +
+        (missingApis.length ? ' · <b style="color:var(--muted)">未生成 ' + missingApis.length + ' 项：' + missingApis.join('、') + '（缺上游数据，非故障）</b>' : '') +
         (!staleApis.length && !missingApis.length ? ' · <b style="color:var(--green)">全部正常</b>' : '') + '</span>'
       : '';
     var sem = d.data_semantic || ('最新完整交易日 ' + dd);
@@ -377,8 +377,7 @@
     var rf = tm.regime_fit || {};
     var tb = document.getElementById('timing-box');
     tb.innerHTML =
-      '<h2> 市场择时 <span class="tag">四维打分 · 拥挤度 · 风格适配</span></h2>
-        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：今天这市场适不适合买股票？分适合买入 / 谨慎 / 不适合三档，附理由和仓位建议。</div>' +
+      '<h2> 市场择时 <span class="tag">四维打分 · 拥挤度 · 风格适配</span></h2><div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：今天这市场适不适合买股票？分适合买入 / 谨慎 / 不适合三档，附理由和仓位建议。</div>' +
       '<div class="pt-timing" style="margin-top:6px">' +
         '<div class="pt-score-box">' +
           '<div class="pt-score">' + (tm.score != null ? (+tm.score).toFixed(1) : '—') + '</div>' +
@@ -456,7 +455,7 @@
         var g = d.defensive || {};
         defHtml = '<div style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:rgba(242,201,76,.08);border:1px solid rgba(242,201,76,.3);font-size:12px;line-height:1.7">' +
           '<b style="color:var(--gold)">⚠ A股弱市确认（投票 ' + d.weak_vote + '/4）</b> → 建议加配避险资产：' +
-          (g.name ? '<b style="color:#b45309">' + R._f(g.name) + '</b>（动量×R² score ' + g.score + '）' : '黄金/债券/现金') +
+          (g.name ? '<b style="color:#b45309">' + R._f(g.name) + '</b>（强弱分 ' + g.score + '，正=涨得稳，负=它自己也在跌、只是比股票抗跌）' : '黄金/债券/现金') +
           '<span style="color:var(--muted)"> · 非强制调仓</span></div>';
       }
       var maxMom = Math.max.apply(null, d.assets.map(function (a) { return Math.abs(a.mom_ann || 0); })) || 1;

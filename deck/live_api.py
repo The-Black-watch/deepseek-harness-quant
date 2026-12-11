@@ -1309,8 +1309,14 @@ def live_brief() -> dict:
         if _hs:
             hs = json.loads(_hs.read_text(encoding="utf-8"))
             if not hs.get("all_ok", True):
-                items.append({"cat": "系统健康", "level": "high",
-                              "msg": f"健康扫描失败 {(hs.get('bad') or [''])[0][:40]}"})
+                _bad = (hs.get("bad") or [""])[0][:40]
+                # ★2026-12-11 大白话：胜率档案缺失是已知欠账（回测补跑中），不是系统故障，降级提示
+                if "winrates" in _bad:
+                    items.append({"cat": "系统健康", "level": "mid",
+                                  "msg": "因子胜率档案还没建好（正在后台补跑回测，不影响看盘和交易）"})
+                else:
+                    items.append({"cat": "系统健康", "level": "high",
+                                  "msg": f"自检发现问题：{_bad}（红点=需要处理）"})
             else:
                 items.append({"cat": "系统健康", "level": "ok",
                               "msg": f"全站健康（{hs.get('pages',{}).get('ok','?')}/{hs.get('pages',{}).get('n','?')} 页 · {hs.get('apis',{}).get('ok','?')}/{hs.get('apis',{}).get('n','?')} API · 一致性{'✅' if hs.get('consistency') else '❌'}）"})

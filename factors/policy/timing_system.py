@@ -186,7 +186,8 @@ def macro_score() -> dict:
         sc = mapping.get(rl, 50)
         _rl_cn = {"strong_uptrend": "强势上行", "uptrend": "上行", "choppy": "震荡",
                   "downtrend": "下行", "strong_downtrend": "弱势下行"}.get(rl, "中性")
-        note = f"Regime={rl}"
+        # ★2026-12-11 大白话（用户反馈看不懂）：Regime= 原样输出英文枚举 → 改中文周期名
+        note = "宏观周期：" + (_rl_cn if rl else "中性（宏观引擎无明确方向）")
         # ★#105 真实宏观库修正（macro.db immutable）
         try:
             import sqlite3 as _sq
@@ -199,10 +200,10 @@ def macro_score() -> dict:
                 _a6 = sum(_sf) / 6
                 if _r3 < _a6 * 0.95:
                     sc -= 6
-                    note += "｜社融恶化"
+                    note += "｜社融恶化(信用收缩)"
                 elif _r3 > _a6 * 1.05:
                     sc += 6
-                    note += "｜社融改善"
+                    note += "｜社融改善(信用扩张)"
                 else:
                     note += "｜社融持平"
             # 利率趋势（y10 近5日 vs 前5日；下行=宽松）
@@ -214,10 +215,10 @@ def macro_score() -> dict:
                 _yp = sum(_y[15:20]) / 5
                 if _yr < _yp * 0.995:
                     sc += 4
-                    note += "｜利率宽松"
+                    note += "｜利率宽松(资金便宜)"
                 elif _yr > _yp * 1.005:
                     sc -= 4
-                    note += "｜利率收紧"
+                    note += "｜利率收紧(资金变贵)"
                 else:
                     note += "｜利率持平"
         except Exception:
