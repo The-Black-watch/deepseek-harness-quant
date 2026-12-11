@@ -275,7 +275,7 @@
   /* ★2026-08-16 健壮连接：超时 + 自动重试 + 连接状态徽章
      走 8787 同源代理 /api/proxy/* → :3080（零跨源、零 CORS，绝对可靠） */
   var HZ = '';
-  var connState = 'ok';          // ok | retry | down
+  var connState = 'retry';       // ★2026-12-11 初始未知置 retry：成功路径才能翻「已连接」（原初始 ok 导致徽章永远停在「连接中…」）
   var retryDelay = 1000;         // 重连退避基数
   var lastConnFail = 0;
 
@@ -628,6 +628,7 @@
         }
       }
       renderSessList();
+      setConn('ok', '已连接');
       document.getElementById('hz-chat-session').textContent = curLabel();
       return loadRecent();
     }).catch(function (e) {
