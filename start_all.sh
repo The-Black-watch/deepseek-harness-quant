@@ -52,6 +52,8 @@ d=json.load(open(p)); print(next(iter(d['tables']['workspaces']),''))
       -H 'Content-Type: application/json' \
       -d "{\"type\":\"client-request\",\"rpcId\":\"boot-sess\",\"method\":\"session.create\",\"payload\":{\"workspaceId\":\"$WID\"}}" >/dev/null 2>&1
   fi
+  # ★2026-12-11 牛散对话兜底：roots 为空时牛散子代理创建失败——headless 浏览器打开一次首页自动建根会话
+  python3 "$PROJ_DIR/scripts/activate_harness.py" --timeout 40 >/dev/null 2>&1 || true
 ) &
 
 # 3) Nginx 对外监听 $PORT，反代到 8788 / 3080
