@@ -344,7 +344,8 @@ def stock_factors(code):
     hit("event", _n_limup > 0, f"近20日涨停 {_n_limup} 次" if _n_limup else "近20日无涨停")
     hits.sort(key=lambda x: (not x["met"], -x["winrate"]))
 
-    return {"ok": True, "code": code, "name": name, "sector": f"{sc} {sn}".strip(),
+    return {"ok": True, "code": code, "name": name,
+            "sector": sc if sc == sn else f"{sc} {sn}".strip(),
             "price": round(close, 2),
             "factors": {"dd60": round(dd60*100, 1), "mom20": round(mom20*100, 1),
                         "nh250": round(nh250*100, 1), "vol20": round(vol20*100, 1),
@@ -524,8 +525,8 @@ def sector_crowd(sector):
     all_codes = ",".join("'%s'" % c for c in daily.columns)
     sec_codes = ",".join("'%s'" % c for c in codes)
     con = sqlite3.connect(f"file:{CACHE / 'bars.db'}?mode=ro&immutable=1", uri=True)
-    tot = pd.read_sql(f"SELECT date, SUM(amount) AS amt FROM daily_bar WHERE adjust='qfq' AND source='tushare' AND code IN ({all_codes}) AND date>='{dmin}' AND date<='{dmax}' GROUP BY date", con)
-    sec = pd.read_sql(f"SELECT date, SUM(amount) AS amt FROM daily_bar WHERE adjust='qfq' AND source='tushare' AND code IN ({sec_codes}) AND date>='{dmin}' AND date<='{dmax}' GROUP BY date", con)
+    tot = pd.read_sql(f"SELECT date, SUM(amount) AS amt FROM daily_bar WHERE amount>0 AND code IN ({all_codes}) AND date>='{dmin}' AND date<='{dmax}' GROUP BY date", con)
+    sec = pd.read_sql(f"SELECT date, SUM(amount) AS amt FROM daily_bar WHERE amount>0 AND code IN ({sec_codes}) AND date>='{dmin}' AND date<='{dmax}' GROUP BY date", con)
     con.close()
     if len(tot) == 0 or len(sec) == 0:
         return {"ok": False, "note": "成交额数据缺失"}
