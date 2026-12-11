@@ -328,18 +328,21 @@
       o.upside_est != null ? '<span>上行空间 <b>' + o.upside_est + '%</b></span>' : ''
     ].join('');
     // ★#327 分 Regime 牛/基/熊情景赔率（按买入时点市场状态分档，1y 口径样本最多）
+    // ★2026-12-11 大白话（用户反馈看不懂）：标题翻译 + 三档全空时给解释而不是三个"—"
     var rgHtml = '';
     var h1r = h['1y'] && h['1y'].regime;
     if (h1r) {
       var rgn = { bull: '牛市', base: '震荡', bear: '熊市' };
       var rgc = { bull: 'var(--red)', base: 'var(--muted)', bear: 'var(--green)' };
-      rgHtml = '<div class="pv-rg"><span class="pv-rg-t">分 Regime（1y · 按买入时市场状态）</span>' +
-        ['bull', 'base', 'bear'].map(function (k) {
-          var v = h1r[k];
-          if (!v || !v.n) return '<span class="pv-rg-item" style="opacity:.45">' + rgn[k] + ' —</span>';
-          return '<span class="pv-rg-item"><b style="color:' + rgc[k] + '">' + rgn[k] + '</b>' +
-            ' 胜率 ' + pvPct(v.winrate) + ' · 均 <b style="color:' + R.color(v.avg_ret) + '">' + pvPct(v.avg_ret) + '</b> · n=' + v.n + '</span>';
-        }).join('') + '</div>';
+      var _rgAny = ['bull', 'base', 'bear'].some(function (k) { return h1r[k] && h1r[k].n; });
+      var _rgItems = ['bull', 'base', 'bear'].map(function (k) {
+        var v = h1r[k];
+        if (!v || !v.n) return '<span class="pv-rg-item" style="opacity:.45">' + rgn[k] + ' —</span>';
+        return '<span class="pv-rg-item"><b style="color:' + rgc[k] + '">' + rgn[k] + '</b>' +
+          ' 胜率 ' + pvPct(v.winrate) + ' · 均 <b style="color:' + R.color(v.avg_ret) + '">' + pvPct(v.avg_ret) + '</b> · n=' + v.n + '</span>';
+      }).join('');
+      if (!_rgAny) _rgItems = '<span style="opacity:.7">这只票的回测样本还没攒够，按牛市/震荡/熊市分组后每组都没数——先看上面的整体胜率，样本够了会自动补上</span>';
+      rgHtml = '<div class="pv-rg"><span class="pv-rg-t">分市场状态（牛市/震荡/熊市 · 按买入那天大盘环境分组）</span>' + _rgItems + '</div>';
     }
     var q2 = '<div class="pv-q"><div class="pv-q-t"><span class="pv-q-n">②</span>情景赔率（持有期回测）</div>' +
       (meta ? '<div class="pv-meta" style="margin:0 0 4px">' + meta + '</div>' : '') +

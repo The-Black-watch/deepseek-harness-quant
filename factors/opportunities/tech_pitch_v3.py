@@ -280,7 +280,7 @@ def build() -> Path:
     now_date = df["date"].max()
     # ★#334 短线卡片统一：补机制链/财务操纵/信号族（对齐长线 pitchCard 三问密度）
     _TECH_MECHANISM = ("涨停反转/情绪修复：超跌后资金回流 + 涨停质量验证（非一字、非高位连板）"
-                       "→ 短线反弹 alpha（limup_ex_ret_20 ICIR 1.53 全库最强）· 只做反转不追高")
+                       "→ 短线反弹机会（涨停质量因子：17 年回测稳定性 1.53，全部因子里最强）· 只做反转不追高")
     _beneish_map = {}
     try:
         from factors.opportunities.pitch_v2 import load_beneish
@@ -470,7 +470,7 @@ def build() -> Path:
         "n_candidates": len(entries),
         "new_codes": new_codes,
         "tech_filters": {"engine": "v3 短线情绪+龙虎榜+止损", "emotion_window": f"{LIMUP_DAYS}日涨停/连板/换手",
-                         "short_term": "limup_ex_ret_20 ICIR 1.53（研究员实证）",
+                         "short_term": "涨停质量因子（回测稳定性 1.53，研究员实证）",
                          "stop": "ATR20 双倍线止损"},
         "entries": entries,
         "note": "科技线 v3：短线情绪（涨停反转）+ 龙虎榜 + 散户活跃度 · 评分=短线表现35%+止损安全25%+情绪20%+龙虎榜20% · "

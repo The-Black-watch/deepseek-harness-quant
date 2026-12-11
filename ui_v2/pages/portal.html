@@ -436,8 +436,8 @@
     document.getElementById('summary-box').innerHTML = '<span class="tm"> 门户数据加载失败</span><span class="mini">' + e + '</span>';
   });
   }
-  loadPortal();
-  setInterval(loadPortal, 60000);   // ★#347 60s 轮询（数据 18:30 链更新，60s 足够感知变化，避免陈旧）
+  // ★2026-12-12 改 poll：SWR 订阅重绘（手动刷新强刷后自动更新）+ 后台标签页降频 5min
+  LW.api.poll('/api/live/portal_dash', 60, loadPortal);
 
   // ★2026-08-16 五福轮动摆件（常显：9 只全球 ETF 代理池动量面板 + 弱市防守建议）
   function loadWufu() {
@@ -479,8 +479,7 @@
       if (body) body.innerHTML = '<span style="opacity:.6">五福轮动加载失败</span> ' + e;
     });
   }
-  loadWufu();
-  setInterval(loadWufu, 60000);
+  LW.api.poll('/api/live/wufu_rotation', 60, loadWufu);
 
   // ★2026-08-14 实时行情快照轮询（独立接口 /api/live/realtime，60s）
   function loadRealtime() {
@@ -493,7 +492,11 @@
         return;
       }
       var open = !!d.market_open;
-      var stat = open ? '<span style="color:var(--green);font-weight:700">交易中</span>' : '<span style="opacity:.7">已收盘/未开盘</span>';
+      // ★2026-12-11 大白话：收盘/未开盘时直接给出快照时间，不再只说"交易中/已收盘"
+      var _snapT = d.snap_time || '';
+      var stat = open
+        ? '<span style="color:var(--green);font-weight:700">交易中</span>'
+        : '<span style="opacity:.7">已收盘/未开盘' + (_snapT ? '（快照 ' + _snapT + '，非当前价）' : '') + '</span>';
       var stale = d.stale ? ' <span style="color:var(--gold)">(上次快照 ' + (d.stale_ts || '') + '，行情源暂不可达)</span>' : '';
       var up = d.up || 0, down = d.down || 0, flat = d.flat || 0;
       var lu = d.limit_up || 0, ld = d.limit_down || 0;
@@ -529,8 +532,7 @@
       if (box) box.innerHTML = '<span style="color:var(--gold)">实时行情加载失败</span><span style="opacity:.7"> ' + e + '</span>';
     });
   }
-  loadRealtime();
-  setInterval(loadRealtime, 60000);
+  LW.api.poll('/api/live/realtime', 60, loadRealtime);
 
   // ★2026-08-14 API 接口状态轮询（/api/live/endpoints，120s 后端缓存 → 前端 60s）
   function loadApiStatus() {
@@ -575,8 +577,7 @@
       if (box) box.innerHTML = '<span style="color:var(--gold)">接口状态加载失败</span><span style="opacity:.7"> ' + e + '</span>';
     });
   }
-  loadApiStatus();
-  setInterval(loadApiStatus, 60000);
+  LW.api.poll('/api/live/endpoints', 60, loadApiStatus);
 
   /* ★#345 决策链渲染：每环节显示「数据日」，对照最新交易日判断是否最新（结果导向，非文件新鲜度） */
   function renderChain(data) {

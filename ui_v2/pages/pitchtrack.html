@@ -193,13 +193,12 @@
     }).catch(function (e) { document.getElementById('fwd-box').innerHTML = '<div class="mini" style="color:var(--red)"> ' + e + '</div>'; });
   }
   try { R.loadEnums(); } catch (e) {}
-  loadForward();
-  setInterval(loadForward, 60000);
+  // ★2026-12-12 改 poll：SWR 自动重绘 + 后台标签页降频
+  LW.api.poll('/api/pitch_track', 60, loadForward);
 
-  fetch('/api/pitch_track_pools', { cache: 'no-store' }).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  }).then(function (d) {
+  /* ★2026-12-12 缓存补漏 + bind：秒显缓存；手动刷新强刷后自动重绘 */
+  function loadPools() {
+  LW.api.get('/api/pitch_track_pools').then(function (d) {
     var pools = d.pools || {};
     var niu = d.niu_personas || {};
     var order = POOL_ORDER.filter(function (k) { return pools[k]; });
@@ -250,7 +249,7 @@
     }).join('');
 
     // 最近牛散决策明细（从 /api/pitch_track 全池取 niu_select 条目）
-    fetch('/api/pitch_track', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (pt) {
+    LW.api.get('/api/pitch_track').then(function (pt) {
       if (!pt || !pt.entries) return;
       var niuEntries = pt.entries.filter(function (e) { return e.pool_type === 'niu_select'; })
         .sort(function (a, b) { return String(b.entry_date).localeCompare(String(a.entry_date)); }).slice(0, 30);
@@ -272,6 +271,9 @@
   }).catch(function (e) {
     document.getElementById('pt-kpis').innerHTML = '<div class="pt-kpi"><div class="k">读取失败</div><div class="v" style="color:var(--red)">' + esc(e.message) + '</div><div class="s">检查 :8787 与 pitch_track 池</div></div>';
   });
+  }
+  LW.api.bind('/api/pitch_track_pools', loadPools);
+  LW.api.onUpdate('/api/pitch_track', loadPools);   // 内层牛散明细数据刷新时整块重绘
 })();
 </script>
 

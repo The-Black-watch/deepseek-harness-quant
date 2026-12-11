@@ -8,10 +8,19 @@
 (function (win) {
   'use strict';
 
+  // ★2026-12-11 大白话兜底：历史 JSON 里已落库的术语在这里统一替换显示（源头文案同步改了，旧数据不用重跑）
+  var _JARGON = [
+    [/limup_ex_ret_20（非一字涨停反转）ICIR 1\.53 全库最强/g, '涨停质量因子（非一字涨停反转，17 年回测稳定性 1.53，全部因子里最强）'],
+    [/limup_ex_ret_20 ICIR 1\.53 全库最强/g, '涨停质量因子（17 年回测稳定性 1.53，全部因子里最强）'],
+    [/limup_ex_ret_20 ICIR 1\.53（研究员实证）/g, '涨停质量因子（回测稳定性 1.53，研究员实证）']
+  ];
   function _f(v, d) {
     if (v === null || v === undefined) return d !== undefined ? d : '—';
     if (typeof v === 'number' && isNaN(v)) return d !== undefined ? d : '—';
     if (v === '') return d !== undefined ? d : '—';
+    if (typeof v === 'string') {
+      for (var _i = 0; _i < _JARGON.length; _i++) v = v.replace(_JARGON[_i][0], _JARGON[_i][1]);
+    }
     return v;
   }
 

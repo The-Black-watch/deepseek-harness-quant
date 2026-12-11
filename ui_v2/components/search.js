@@ -103,11 +103,21 @@
     document.body.appendChild(ov);
   }
 
+  /* ★2026-12-12 缓存补漏：同一只票 60s 内重复查不发重复请求（内存缓存，随页刷新失效） */
+  var _scCache = {};
   function search(q) {
     if (!q) return;
     var btn = document.getElementById('srch-btn');
+    var ck = String(q).trim();
+    var hit = _scCache[ck];
+    if (hit && Date.now() - hit.ts < 60000) {
+      if (hit.d && hit.d.ok) { modal(hit.d); }
+      else { alert((hit.d && hit.d.error) || '未找到该股票'); }
+      return;
+    }
     if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
     fetch('/api/stock_check?code=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+      _scCache[ck] = { ts: Date.now(), d: d };
       if (btn) { btn.disabled = false; btn.textContent = '搜索'; }
       if (d && d.ok) { modal(d); }
       else { alert((d && d.error) || '未找到该股票'); }

@@ -112,10 +112,9 @@
     if (t === 'B') return '<span class="etf-chip chip-b">B</span>';
     return '<span class="etf-chip chip-c">C</span>';
   }
-  fetch('/api/etf_map', { cache: 'no-store' }).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  }).then(function (d) {
+  /* ★2026-12-12 缓存补漏 + bind：etf_map 是配置类静态数据；秒显缓存，手动刷新强刷后自动重绘 */
+  function loadEtf() {
+  LW.api.get('/api/etf_map').then(function (d) {
     var st = d.strategy || {};
     var rec = d.recommend || {};
     var top = (d.etf_corr_top || []);
@@ -212,6 +211,8 @@
       if (el) el.innerHTML = '<div class="mini" style="padding:10px 0">— 未生成 —</div>';
     });
   });
+  }
+  LW.api.bind('/api/etf_map', loadEtf);
 })();
 </script>
 

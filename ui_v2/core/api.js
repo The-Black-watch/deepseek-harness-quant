@@ -167,5 +167,26 @@
   }
 
   win.LW = win.LW || {};
-  win.LW.api = { get: get, poll: poll, clear: clear, post: post, onUpdate: onUpdate };
+  // ★2026-12-12 bind：一次绑定 = 立即渲染 + 缓存后台刷新完成后自动重绘（替代 setInterval 轮询）
+  function bind(url, fn) {
+    onUpdate(url, fn);
+    return get(url).then(fn).catch(function () {});
+  }
+
+  /* ★2026-12-12 手动刷新强刷（用户确认）：浏览器下拉/地址栏刷新时——
+     页面先秒显缓存，800ms 后后台把本页所有已缓存接口静默重拉一遍，
+     新数据到达后经 bind/onUpdate 自动重绘。手动刷新从此=保证拿到最新。 */
+  try {
+    var _nav = (win.performance && win.performance.getEntriesByType && win.performance.getEntriesByType('navigation')[0]) || {};
+    if (_nav.type === 'reload') {
+      setTimeout(function () {
+        var _urls = {};
+        Object.keys(ssCache).forEach(function (u) { if (ssCache[u] && ssCache[u].data != null) _urls[u] = 1; });
+        Object.keys(cache).forEach(function (u) { if (cache[u] && cache[u].status === 'ok') _urls[u] = 1; });
+        Object.keys(_urls).forEach(function (u) { revalidate(u, 1); });
+      }, 800);
+    }
+  } catch (e) {}
+
+  win.LW.api = { get: get, poll: poll, clear: clear, post: post, onUpdate: onUpdate, bind: bind };
 })(window);

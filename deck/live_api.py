@@ -3365,6 +3365,16 @@ def live_data_assets() -> dict:
 _rt_cache = {"ts": 0.0, "data": None, "err": None}
 
 
+def _a_share_market_open() -> bool:
+    """★2026-12-11 修复：A股交易时段判定（周一至周五 09:30-11:30 / 13:00-15:00）。
+    原 bug：market_open 写死 True → 收盘后仍显示"交易中"（快照时间 15:30 自相矛盾）。"""
+    _n = datetime.now()
+    if _n.weekday() >= 5:
+        return False
+    _hm = _n.hour * 100 + _n.minute
+    return (930 <= _hm <= 1130) or (1300 <= _hm <= 1500)
+
+
 def live_realtime() -> dict:
     """盘中实时行情快照：涨跌家数/涨停数/成交额/涨跌幅分布/领涨领跌。
     数据源：新浪实时快照（akshare stock_zh_a_spot，60s 缓存）。
@@ -3372,10 +3382,12 @@ def live_realtime() -> dict:
     global _rt_cache
     import time as _t
     now = _t.time()
-    # 60s 缓存命中
+    # 60s 缓存命中（★market_open 按当前时刻重算——缓存可能跨收盘边界）
     if _rt_cache["data"] is not None and now - _rt_cache["ts"] < 60:
-        return _rt_cache["data"]
-    out = {"ok": True, "market_open": True,
+        _d = dict(_rt_cache["data"])
+        _d["market_open"] = _a_share_market_open()
+        return _d
+    out = {"ok": True, "market_open": _a_share_market_open(),
            "ts": datetime.now().strftime("%H:%M:%S"),
            "source": "sina_realtime"}
     try:
