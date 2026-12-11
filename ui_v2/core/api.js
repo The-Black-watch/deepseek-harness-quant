@@ -10,6 +10,38 @@
   var cache = {};        // url -> {ts, data, status:'ok'|'err'}
   var inflight = {};     // url -> Promise（防并发重复请求）
 
+  /* ★2026-12-11 跨页面持久缓存（localStorage）：用户反馈「每次打开门户页都要重新加载」。
+     盘后/周末数据不变（18:30 收盘后更新 + 盘中才变），TTL 按时段自适应：
+       盘后(19:00 后)/开盘前(8:30 前)/周末 → 10 分钟；盘中 → 30s（与原内存缓存一致）。
+     bypass:true 仍强制绕过全部缓存；写操作（post）不带缓存。 */
+  var SS_KEY = 'LW.api.persist.v1';
+  var SS_MAX = 40;          // 最多缓存的 URL 数（防 localStorage 膨胀）
+  var SS_ENTRY_MAX = 300000; // 单条 >300KB 不落盘（大 payload 如全市场风控地图）
+  var ssCache = {};
+  try { ssCache = JSON.parse(win.localStorage.getItem(SS_KEY) || '{}') || {}; } catch (e) { ssCache = {}; }
+  function ssSave() {
+    try { win.localStorage.setItem(SS_KEY, JSON.stringify(ssCache)); } catch (e) { /* 配额满静默放弃 */ }
+  }
+  function sessionTtl() {
+    var d = new Date();
+    var day = d.getDay(), sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    if (day === 0 || day === 6 || sec >= 19 * 3600 || sec < 8.5 * 3600) return 600000;  // 盘后/周末 10min
+    return 30000;                                                                        // 盘中 30s
+  }
+  function ssPut(url, data, ts) {
+    try {
+      var s = JSON.stringify(data);
+      if (s.length > SS_ENTRY_MAX) return;
+      ssCache[url] = { ts: ts, data: data };
+      var keys = Object.keys(ssCache);
+      if (keys.length > SS_MAX) {   // 淘汰最旧的
+        keys.sort(function (a, b) { return (ssCache[a].ts || 0) - (ssCache[b].ts || 0); });
+        for (var i = 0; i < keys.length - SS_MAX; i++) delete ssCache[keys[i]];
+      }
+      ssSave();
+    } catch (e) { /* 序列化失败忽略 */ }
+  }
+
   function get(url, opts) {
     opts = opts || {};
     var timeout = opts.timeout || 8000;
@@ -21,6 +53,13 @@
     if (!bypass && cached && now - cached.ts < 30000 && cached.status === 'ok') {
       return Promise.resolve(cached.data);
     }
+    // ★跨页面持久缓存：localStorage 里有未过期的盘后快照 → 秒开不发请求
+    var ttl = sessionTtl();
+    var ssc = ssCache[url];
+    if (!bypass && ssc && ssc.data != null && now - ssc.ts < ttl) {
+      cache[url] = { ts: ssc.ts, data: ssc.data, status: 'ok' };
+      return Promise.resolve(ssc.data);
+    }
     if (inflight[url]) { return inflight[url]; }
 
     var p = fetch(url, { cache: 'no-store' })
@@ -29,7 +68,9 @@
         return r.json();
       })
       .then(function (data) {
-        cache[url] = { ts: Date.now(), data: data, status: 'ok' };
+        var ts = Date.now();
+        cache[url] = { ts: ts, data: data, status: 'ok' };
+        ssPut(url, data, ts);
         return data;
       })
       .catch(function (err) {
@@ -40,7 +81,9 @@
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
           }).then(function (data) {
-            cache[url] = { ts: Date.now(), data: data, status: 'ok' };
+            var ts2 = Date.now();
+            cache[url] = { ts: ts2, data: data, status: 'ok' };
+            ssPut(url, data, ts2);
             return data;
           });
         }

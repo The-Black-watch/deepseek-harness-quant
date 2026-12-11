@@ -56,10 +56,33 @@
     bar.innerHTML = html;
   }
 
+  /* ★2026-12-11 缓存化 fetch（用户反馈：盘后每次开页面都重新加载）：localStorage 持久缓存，
+     TTL 与 LW.api 一致——盘中 30s / 盘后(19:00后)·开盘前(8:30前)·周末 10min。独立实现不依赖 LW.api */
+  var LT_SS_KEY = 'LT.api.persist.v1';
+  var ltSS = {};
+  try { ltSS = JSON.parse(localStorage.getItem(LT_SS_KEY) || '{}') || {}; } catch (e) { ltSS = {}; }
+  function ltSave() { try { localStorage.setItem(LT_SS_KEY, JSON.stringify(ltSS)); } catch (e) {} }
+  function ltTtl() {
+    var d = new Date(), sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    var wk = d.getDay() === 0 || d.getDay() === 6;
+    return (wk || sec >= 19 * 3600 || sec < 8.5 * 3600) ? 600000 : 30000;
+  }
+  function ltFetch(url) {
+    var c = ltSS[url], now = Date.now();
+    if (c && c.data != null && now - c.ts < ltTtl()) return Promise.resolve(c.data);
+    return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      try {
+        var s = JSON.stringify(d);
+        if (s.length < 300000) { ltSS[url] = { ts: now, data: d }; ltSave(); }
+      } catch (e) {}
+      return d;
+    });
+  }
+
   function loadBar(bar) {
     Promise.all([
-      fetch('/api/live/timing_dash').then(function (r) { return r.json(); }),
-      fetch('/api/live/portal_dash').then(function (r) { return r.json(); })
+      ltFetch('/api/live/timing_dash'),
+      ltFetch('/api/live/portal_dash')
     ]).then(function (res) {
       renderBar(bar, res[0] || {}, res[1] || {});
     }).catch(function () {});
@@ -69,9 +92,9 @@
   var rotators = document.querySelectorAll('.lt-rotator');
   function loadRotator(rot) {
     var items = [];
-    fetch('/api/live/brief').then(function (r) { return r.json(); }).then(function (d) {
+    ltFetch('/api/live/brief').then(function (d) {
       items = (d && d.items) || [];
-      fetch('/api/live/alerts').then(function (r) { return r.json(); }).then(function (a) {
+      ltFetch('/api/live/alerts').then(function (a) {
         var al = (a && a.alerts) || [];
         al.forEach(function (x) {
           if (false && x.level === 'high') items.unshift({ cat: '告警 ' + x.cat, msg: x.msg, level: 'high' });

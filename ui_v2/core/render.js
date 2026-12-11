@@ -78,8 +78,15 @@
   var _enums = null;
   function loadEnums() {
     if (_enums) return Promise.resolve(_enums);
+    /* ★2026-12-11 枚举字典是静态内容 → localStorage 缓存 24h（用户反馈：盘后每次开页都重新加载） */
+    var _k = 'LW.enums.cache.v1';
+    try {
+      var c = JSON.parse(localStorage.getItem(_k) || 'null');
+      if (c && c.data && Date.now() - c.ts < 86400000) { _enums = c.data; return Promise.resolve(_enums); }
+    } catch (e) {}
     return fetch('/api/live/enums').then(function (r) { return r.json(); }).then(function (d) {
       _enums = d || {};
+      try { localStorage.setItem(_k, JSON.stringify({ ts: Date.now(), data: _enums })); } catch (e) {}
       return _enums;
     }).catch(function () { _enums = {}; return _enums; });
   }
