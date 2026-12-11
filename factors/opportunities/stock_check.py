@@ -266,6 +266,17 @@ def check(code6: str) -> dict:
         con = _ro_conn(BASIC_DB)
         basic = pd.read_sql("SELECT code, name, industry FROM stock_basic", con).set_index("code")
         con.close()
+        # ★2026-12-11 名称搜索修复：非数字入参（如「京蓝科技」）→ 按名称反查代码。
+        #   之前名称直接当 code 拼后缀匹配失败 → 技术面/风控/估值全查空 → 弹窗「数据不足，无法评级」
+        if code6 and not code6.isdigit():
+            _names = basic["name"].astype(str)
+            _hit = _names[_names == code6]
+            if _hit.empty:
+                _hit = _names[_names.str.startswith(code6)]
+            if _hit.empty:
+                _hit = _names[_names.str.contains(code6, regex=False)]
+            if not _hit.empty:
+                code6 = str(_hit.index[0]).split(".")[0]
         for suf in (".SZ", ".SH", ".BJ"):
             cand = code6 + suf
             if cand in basic.index:
