@@ -71,9 +71,17 @@ def load_close_panel(days=300, end=None) -> pd.DataFrame:
                     pass
         except Exception:
             pass
+    # ★2026-12-11 OOM 修复：原 SQL 只有上界 → 全历史 1543 万行进内存（峰值 5.7GB 被杀）。
+    #   先取 days+100 个交易日前的日期作下界，只读所需窗口。
+    _start = con.execute(
+        "SELECT date FROM daily_bar WHERE adjust='qfq' AND date<=? AND close>0 "
+        "GROUP BY date ORDER BY date DESC LIMIT 1 OFFSET ?",
+        (last, int(days) + 100)).fetchone()
+    _lo = _start[0] if _start else '2000-01-01'
     df = pd.read_sql(
         "SELECT date, code, close, volume, high, low FROM daily_bar "
-        "WHERE adjust='qfq' AND date<=? AND close>0", con, params=(last,))
+        "WHERE adjust='qfq' AND date<=? AND date>=? AND close>0",
+        con, params=(last, _lo))
     # ★#143 增量库数据补充（增量行覆盖主库同 key）
     try:
         from pathlib import Path as _P
@@ -82,7 +90,8 @@ def load_close_panel(days=300, end=None) -> pd.DataFrame:
                 _c = ro_connect(_p, timeout=3)
                 _df2 = pd.read_sql(
                     "SELECT date, code, close, volume, high, low FROM daily_bar "
-                    "WHERE adjust='qfq' AND date<=? AND close>0", _c, params=(last,))
+                    "WHERE adjust='qfq' AND date<=? AND date>=? AND close>0",
+                    _c, params=(last, _lo))
                 if len(_df2):
                     df = pd.concat([df, _df2], ignore_index=True).drop_duplicates(
                         subset=["date", "code"], keep="last")
@@ -115,7 +124,11 @@ def load_fundamentals(end=None) -> pd.DataFrame:
     con.close()
     df = df.drop_duplicates("code")
     df = df.rename(columns={"sq_net_yoy": "nyoy"})
-    return df.set_index("code")
+    df = df.set_index("code")
+    # ★2026-12-11 对齐修复：本地 finance_report.code 为 600059.SH 后缀式，
+    #   而 rank() 用 code6（6 位）对齐 → 统一截成 6 位（原服务器 Tushare 源是 6 位）
+    df.index = df.index.astype(str).str[:6]
+    return df
 
 
 def load_basic() -> pd.DataFrame:

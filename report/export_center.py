@@ -147,7 +147,14 @@ def write_excel(sheets, path):
             c.font = head_font
             c.alignment = Alignment(horizontal="center")
         for r in rows:
-            ws.append(["" if v is None else v for v in r])
+            # ★2026-12-11 修复：新数据结构含 dict/list 单元格（如 fwd 走势）→ JSON 序列化兜底
+            def _c(v):
+                if v is None:
+                    return ""
+                if isinstance(v, (dict, list)):
+                    return json.dumps(v, ensure_ascii=False)[:200]
+                return v
+            ws.append([_c(v) for v in r])
         for i, h in enumerate(head, 1):
             width = max(10, min(40, len(str(h)) * 3 + 6))
             ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = width

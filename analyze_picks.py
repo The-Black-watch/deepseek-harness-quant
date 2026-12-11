@@ -47,7 +47,7 @@ def compute_profile(closed, lhb_codes=None, con=None):
     try:
         for r in closed:
             c = r['code']
-            suf = 'SH' if c.startswith('6') else 'SZ'
+            suf = 'SH' if (c.startswith('6') or c.startswith('5')) else 'SZ'
             rows = con.execute(
                 "SELECT date, close FROM daily_bar WHERE code=? AND date<=? ORDER BY date DESC LIMIT 260",
                 (f"{c}.{suf}", str(r['entry']))).fetchall()
