@@ -9,7 +9,9 @@ DECK_PID=$!
 
 # 2) HARNESS（绑 127.0.0.1:3080）—— 与官方 launcher.py 一致：cwd=harness，DSH_HOME=harness/home
 export DSH_HOME="$(pwd)/harness/home"
-(cd harness && node --expose-internals node_modules/@deepseek-ai/dsh/lib/bin.js web --host 127.0.0.1 --port 3080) &
+# ★2026-12-11 --trusted-host：nginx 反代后 Host/Origin 为对外域名，须显式信任（否则 /api 全 403）
+DOMAIN_HOST="${WORKBUDDY_DOMAIN:-a7effbf1c9017ffaa.app.workbuddy.host}"
+(cd harness && node --expose-internals node_modules/@deepseek-ai/dsh/lib/bin.js web --host 127.0.0.1 --port 3080 --trusted-host 127.0.0.1 --trusted-host "$DOMAIN_HOST") &
 HARNESS_PID=$!
 
 # 2b) 等待 HARNESS 就绪后，把当前 release 项目根注册为 workspace（路径动态适配）
