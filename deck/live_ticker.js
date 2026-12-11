@@ -60,6 +60,7 @@
      TTL 与 LW.api 一致——盘中 30s / 盘后(19:00后)·开盘前(8:30前)·周末 10min。独立实现不依赖 LW.api */
   var LT_SS_KEY = 'LT.api.persist.v1';
   var ltSS = {};
+  var ltReval = {};
   try { ltSS = JSON.parse(localStorage.getItem(LT_SS_KEY) || '{}') || {}; } catch (e) { ltSS = {}; }
   function ltSave() { try { localStorage.setItem(LT_SS_KEY, JSON.stringify(ltSS)); } catch (e) {} }
   function ltTtl() {
@@ -68,8 +69,20 @@
     return (wk || sec >= 19 * 3600 || sec < 8.5 * 3600) ? 600000 : 30000;
   }
   function ltFetch(url) {
+    /* ★SWR：有缓存先秒回（含过期），过期时后台静默重拉——30s 轮询 tick 自动取到新数据 */
     var c = ltSS[url], now = Date.now();
-    if (c && c.data != null && now - c.ts < ltTtl()) return Promise.resolve(c.data);
+    if (c && c.data != null) {
+      if (now - c.ts >= ltTtl() && !ltReval[url]) {
+        ltReval[url] = true;
+        fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+          try {
+            var s = JSON.stringify(d);
+            if (s.length < 300000) { ltSS[url] = { ts: Date.now(), data: d }; ltSave(); }
+          } catch (e) {}
+        }).catch(function () {}).then(function () { delete ltReval[url]; });
+      }
+      return Promise.resolve(c.data);
+    }
     return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
       try {
         var s = JSON.stringify(d);

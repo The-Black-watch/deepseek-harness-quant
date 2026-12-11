@@ -42,6 +42,37 @@
     } catch (e) { /* 序列化失败忽略 */ }
   }
 
+  /* ★2026-12-11 stale-while-revalidate：缓存过期不再阻塞等待——
+     先立即回缓存（秒开），后台静默重拉，新数据到达后通知订阅者重绘 */
+  var listeners = {};    // url -> [fn]（后台刷新完成后的重绘回调）
+  var revalidating = {}; // url -> true（后台刷新去重）
+  function onUpdate(url, fn) {
+    (listeners[url] = listeners[url] || []).push(fn);
+  }
+  function notify(url, data) {
+    (listeners[url] || []).forEach(function (fn) { try { fn(data); } catch (e) {} });
+    try { document.dispatchEvent(new CustomEvent('lw:api:refresh', { detail: { url: url, data: data } })); } catch (e) {}
+  }
+  function revalidate(url, retry) {
+    if (revalidating[url]) return;
+    revalidating[url] = true;
+    var n = retry === undefined ? 1 : retry;
+    var go = function () {
+      fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (data) {
+        var ts = Date.now();
+        cache[url] = { ts: ts, data: data, status: 'ok' };
+        ssPut(url, data, ts);
+        notify(url, data);
+      }).catch(function () {
+        if (n > 0) { n--; go(); }   // 后台刷新失败重试一次，仍失败静默（缓存还在）
+      }).then(function () { delete revalidating[url]; });
+    };
+    go();
+  }
+
   function get(url, opts) {
     opts = opts || {};
     var timeout = opts.timeout || 8000;
@@ -49,16 +80,21 @@
     var bypass = opts.bypass === true;   // 强制刷新（审批/卖出后即时更新用）
     var cached = cache[url];
     var now = Date.now();
-    // 同页缓存：30s 内直接复用（页面内多个组件共用一个 API）
-    if (!bypass && cached && now - cached.ts < 30000 && cached.status === 'ok') {
-      return Promise.resolve(cached.data);
-    }
-    // ★跨页面持久缓存：localStorage 里有未过期的盘后快照 → 秒开不发请求
-    var ttl = sessionTtl();
+    // ★取内存/持久缓存里最新的一份
+    var best = (cached && cached.status === 'ok') ? cached : null;
     var ssc = ssCache[url];
-    if (!bypass && ssc && ssc.data != null && now - ssc.ts < ttl) {
-      cache[url] = { ts: ssc.ts, data: ssc.data, status: 'ok' };
-      return Promise.resolve(ssc.data);
+    if (!bypass && ssc && ssc.data != null && (!best || ssc.ts > best.ts)) {
+      best = { ts: ssc.ts, data: ssc.data, status: 'ok' };
+    }
+    if (!bypass && best) {
+      if (now - best.ts < sessionTtl()) {          // 新鲜窗口内：直接用，不发请求
+        cache[url] = best;
+        return Promise.resolve(best.data);
+      }
+      // 缓存过期（stale）：先秒回缓存，后台静默刷新，新数据到后 notify 重绘
+      cache[url] = best;
+      revalidate(url, retry);
+      return Promise.resolve(best.data);
     }
     if (inflight[url]) { return inflight[url]; }
 
@@ -98,7 +134,9 @@
   }
 
   // 轮询：interval 秒拉一次（后台标签页自动降频 5min——省资源）
+  // ★SWR：除定时 tick 外，订阅后台刷新事件——缓存过期被秒回后，新数据一到即重绘
   function poll(url, intervalSec, renderFn) {
+    onUpdate(url, function (d) { try { renderFn(d); } catch (e) {} });
     var tick = function () {
       var hidden = document.hidden;
       var wait = hidden ? 300000 : (intervalSec * 1000);
@@ -129,5 +167,5 @@
   }
 
   win.LW = win.LW || {};
-  win.LW.api = { get: get, poll: poll, clear: clear, post: post };
+  win.LW.api = { get: get, poll: poll, clear: clear, post: post, onUpdate: onUpdate };
 })(window);
