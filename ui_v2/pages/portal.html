@@ -96,18 +96,21 @@
       <!-- 择时大信息块（四维打分 + 拥挤度 + 风格适配） -->
       <div class="v2-card anim-fade-in-up d0" id="timing-box">
         <h2> 市场择时 <span class="tag">四维打分 · 拥挤度 · 风格适配</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：今天这市场适不适合买股票？分适合买入 / 谨慎 / 不适合三档，附理由和仓位建议。</div>
         <div class="mini" style="opacity:.6"> 加载中…</div>
       </div>
 
       <!-- 择时趋势计（均线金叉6/12 连续趋势强度标尺：恐慌/观望/贪婪） -->
       <div class="v2-card anim-fade-in-up d0" id="traffic-light-box">
         <h2> 择时趋势 <span class="tag">均线金叉6/12 · 趋势强度</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：指数现在处于上涨还是下跌趋势？红绿灯一目了然——绿灯（多头）可以积极，红灯（空头）该防守。</div>
         <div class="mini" style="opacity:.6"> 加载中…</div>
       </div>
 
       <!-- ★2026-08-16 五福轮动摆件（全球 ETF 代理池常态动量面板 + 弱市防守建议，常显） -->
       <div class="v2-card anim-fade-in-up d0" id="wufu-box">
         <h2> 五福轮动 <span class="tag">9 只全球 ETF 代理池 · 25日动量×R²</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：哪类资产（A股/美股/黄金/债券…）最近涨得最稳就持有哪类，每 25 个交易日比较一次并自动换仓——一个不用盯个股的懒人轮动方案。</div>
         <div id="wufu-body" class="mini" style="opacity:.6;line-height:2"> 加载中…</div>
       </div>
 
@@ -117,6 +120,7 @@
       <!-- 实时行情快照（新浪实时 · 60s 轮询） -->
       <div class="v2-card anim-fade-in-up d1">
         <h2> 实时行情 <span class="tag">盘中快照 · 60s 刷新 · 新浪</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：主要指数和持仓股的当前价格，盘中每分钟自动刷新。</div>
         <div id="rt-box" class="mini" style="line-height:2"> 加载中…</div>
       </div>
 
@@ -129,18 +133,21 @@
       <!-- 今日要点 -->
       <div class="v2-card anim-fade-in-up d2">
         <h2> 今日要点 <span class="tag" id="brief-tag">决策前必读</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：系统把今天所有结论浓缩成几句话——系统健不健康、市场什么态度、最近要注意什么。红点=需要处理的问题，绿点=正常。</div>
         <div id="brief-box" class="mini" style="line-height:2"> 加载中…</div>
       </div>
 
       <!-- 系统运行状态窗口（数据流通 · 下次计划 · 数据源健康） -->
       <div class="v2-card anim-fade-in-up d2">
         <h2> 系统运行状态 <span class="tag">数据流通 · 下次计划 · 数据源健康</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：数据的"保鲜度"——数据更新到哪一天了、几点自动更新、11 个数据源是否全部正常。</div>
         <div id="sys-box" class="mini" style="line-height:2"> 加载中…</div>
       </div>
 
       <!-- API 接口状态窗口（全端点自探测，接口是否在线/响应耗时） -->
       <div class="v2-card anim-fade-in-up d2">
         <h2> API 接口状态 <span class="tag" id="api-status-tag">探测中…</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：系统自检报告——36 个后台接口是否全部在线、各自响应速度。全绿=系统健康；出现红色=对应功能可能失灵。</div>
         <div id="api-box" class="mini" style="line-height:2"> 加载中…</div>
       </div>
 
@@ -201,7 +208,7 @@
         var g = gr.global_rotation || {};
         grBox.style.display = '';
         grBox.innerHTML =
-          '<h2> ⚠ 跨资产轮动防守提示 <span class="tag">A股弱市 · 四指数 MA10 ' + gr.weak_vote + '/4 投票</span></h2>' +
+          '<h2> ⚠ 跨资产轮动防守提示 <span class="tag">A股弱市 · 四指数 MA10 ' + gr.weak_vote + '/4 投票</span></h2><div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：A股走弱时，建议把一部分仓位挪到黄金等防守资产（非强制）。</div>' +
           '<div class="mini" style="line-height:2">' +
             'A 股弱市确认（' + gr.date + '）→ <b style="color:var(--navy2)">建议加配避险资产</b>：' +
             (g.name ? '<b style="color:#b45309">' + R._f(g.name) + '</b>（动量×R² score ' + g.score + '）' : '黄金/债券/现金') +
@@ -265,7 +272,8 @@
       }
 
       tlBox.innerHTML =
-        '<h2> 择时趋势 <span class="tag">均线金叉6/12 · 趋势强度</span></h2>' +
+        '<h2> 择时趋势 <span class="tag">均线金叉6/12 · 趋势强度</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：指数现在处于上涨还是下跌趋势？红绿灯一目了然——绿灯（多头）可以积极，红灯（空头）该防守。</div>' +
         '<div class="tl-gauge-track">' + tickHtml +
           '<div class="tl-marker-val" style="left:' + pos.toFixed(1) + '%">' + (ratio > 0 ? '+' : '') + ratio.toFixed(2) + '%</div>' +
           '<div class="tl-gauge-marker" style="left:' + pos.toFixed(1) + '%"></div>' +
@@ -369,7 +377,8 @@
     var rf = tm.regime_fit || {};
     var tb = document.getElementById('timing-box');
     tb.innerHTML =
-      '<h2> 市场择时 <span class="tag">四维打分 · 拥挤度 · 风格适配</span></h2>' +
+      '<h2> 市场择时 <span class="tag">四维打分 · 拥挤度 · 风格适配</span></h2>
+        <div class="mini" style="color:#6b7280;margin:2px 0 6px">大白话：今天这市场适不适合买股票？分适合买入 / 谨慎 / 不适合三档，附理由和仓位建议。</div>' +
       '<div class="pt-timing" style="margin-top:6px">' +
         '<div class="pt-score-box">' +
           '<div class="pt-score">' + (tm.score != null ? (+tm.score).toFixed(1) : '—') + '</div>' +
