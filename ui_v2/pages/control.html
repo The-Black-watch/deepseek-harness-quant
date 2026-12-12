@@ -144,14 +144,28 @@
     .hz-sess-list { display:flex !important; flex-direction:row !important;
       overflow-x:auto !important; overflow-y:hidden; gap:6px; padding:6px;
       -webkit-overflow-scrolling:touch; }
-    .hz-sess-item { flex:0 0 150px; margin-bottom:0; }
-    /* ★2026-12-12 排版修复：分类标签在横条里被挤到 36px 裁成"主"——改为紧凑药丸标签，
+    .hz-sess-item { margin-bottom:0; }
+    /* ★2026-12-12 排版修复①：分类标签在横条里被挤到 36px 裁成"主"——改为紧凑药丸标签，
        不收缩不裁切、垂直居中；副标题（基于 Pitch 卡选股）窄屏隐藏 */
     .hz-sess-list .hz-sess-cat { flex:0 0 auto !important; align-self:center;
       padding:5px 9px !important; font-size:10px !important; letter-spacing:1px !important; line-height:1.3 !important;
       white-space:nowrap !important; background:#e9ebf3 !important; border-radius:999px !important;
       color:#5b6272 !important; font-weight:600; margin-right:2px; }
     .hz-sess-list .hz-sess-cat span { display:none !important; }
+    /* ★2026-12-12 排版修复②：会话胶囊与分类标签等高——单行药丸、宽度随内容自适应、
+       标题超长省略号；预览行/删除按钮窄屏隐藏（之前固定 150px 宽 + 预览行把胶囊撑成
+       两行大块，复选框和标题错位、和左右分类标签高低不齐） */
+    .hz-sess-list .hz-sess-item { flex:0 0 auto !important; max-width:52vw; align-self:center !important;
+      display:flex !important; align-items:center !important; padding:5px 10px !important;
+      border-radius:999px !important; background:#fff !important; }
+    .hz-sess-list .hz-sess-item.active { background:rgba(94,106,210,.16) !important; }
+    .hz-sess-list .hz-sess-item .trow { min-width:0; }
+    .hz-sess-list .hz-sess-item .tt,
+    .hz-sess-list .hz-sess-item .t { display:block; min-width:0; white-space:nowrap !important;
+      overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:600; }
+    .hz-sess-list .hz-sess-item .p,
+    .hz-sess-list .hz-sess-item .hz-sess-del { display:none !important; }
+    .hz-sess-list .hz-sess-item .cur { margin-left:2px; }
     .hz-sess-filter { width:calc(100% - 20px); }
     /* 对话列占满宽度，固定高度让消息区内部滚动（不被长消息撑满整页） */
     .hz-chat-col { width:100% !important; height:56vh !important; min-height:340px; }
@@ -442,6 +456,11 @@
     }).join('');
     if (sessKw && !niuShown) html += '<div class="hz-msg sys" style="padding:4px 8px">无匹配</div>';
     list.innerHTML = html;
+    /* ★2026-12-12 手机横条：当前会话胶囊自动滚进可视区（居中），不再藏在截断处 */
+    var curChip = list.querySelector('.hz-sess-item.active');
+    if (curChip && curChip.scrollIntoView) {
+      try { curChip.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* 旧内核忽略 */ }
+    }
     /* ★2026-08-16 解锁：点击 🔒（可解锁锁）→ 确认 → unlock → 刷新后变可删 */
     list.querySelectorAll('.hz-lock.unlockable').forEach(function (lk) {
       lk.addEventListener('click', function (ev) {
