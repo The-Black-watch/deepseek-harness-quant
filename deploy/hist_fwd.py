@@ -26,6 +26,7 @@ def _break_digits(m):
 
 
 @app.route('/api/sess.hist', methods=['POST'])
+@app.route('/api/session.history', methods=['POST'])
 def fwd():
     body = request.get_data()
     if body:
