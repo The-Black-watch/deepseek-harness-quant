@@ -152,8 +152,8 @@
 
   /* ★#330 分钟因子识别（D15 分钟派生 + kline 形态 + 日内结构）——ICIR 缺失时标"分钟·滞后" */
   var MINUTE_PATTERN = /(strong_close|open_vol|intraday|tail_vol|tail_strong|pm_ret|am_pm|close30|tail60|kline_)/i;
-  function isMinute(f) {
-    return (f.category === 'kline') || MINUTE_PATTERN.test(f.code || '');
+  function isMinute(f, code) {
+    return (f.category === 'kline') || MINUTE_PATTERN.test(code || f.code || f.factor || '');
   }
 
   /* 拥挤度仪表 */
@@ -202,17 +202,23 @@
         return '<span class="tag-st tag-dim" style="margin:0 4px 4px 0;display:inline-block">' + k + ' ' + cats[k] + '</span>';
       }).join('');
       var rows = fs.map(function (f) {
-        var ic = f.icir_60 != null ? Number(f.icir_60).toFixed(2) : null;
-        var isMin = isMinute(f);
+        /* ★2026-12-12 字段兼容：新体检清单字段为 factor/icir120/desc（旧 code/icir_60/name_cn/direction
+           已不存在，导致 因子/代码/方向/ICIR 四列全"—"）。方向按 ICIR 符号推导（负=反向）。 */
+        var code = f.code || f.factor || '';
+        var nm = f.name_cn || f.desc || code;
+        var icv = f.icir_60 != null ? f.icir_60 : f.icir120;
+        var dir = f.direction != null ? f.direction : (icv != null ? (Number(icv) >= 0 ? 1 : -1) : null);
+        var ic = icv != null ? Number(icv).toFixed(2) : null;
+        var isMin = isMinute(f, code);
         var icCell = ic != null ? '<span class="td-num" style="display:inline-block;width:100%">' + ic + '</span>'
           : (isMin ? '<span class="tag-st tag-minute">分钟·滞后</span>' : '<span style="opacity:.4">—</span>');
-        return '<tr><td><b>' + R._f(f.name_cn || f.code) + '</b></td>' +
-          '<td style="color:#6b7280">' + R._f(f.code) + '</td>' +
+        return '<tr><td><b>' + R._f(nm) + '</b></td>' +
+          '<td style="color:#6b7280">' + R._f(code) + '</td>' +
           '<td style="color:#6b7280">' + R._f(f.category) + '</td>' +
-          '<td>' + dirCell(f.direction) + '</td>' +
+          '<td>' + dirCell(dir) + '</td>' +
           '<td style="text-align:right">' + icCell + '</td>' +
           '<td>' + badge(f.status) + '</td>' +
-          '<td>' + usageBadge(f.code) + '</td></tr>';
+          '<td>' + usageBadge(code) + '</td></tr>';
       }).join('');
       var staleTip = mf.health_stale
         ? '<div class="fresh-bar" style="margin:0 0 10px">清单状态基于旧体检（health_date ' + R._f(mf.health_date) + ' 非当天），请等待今日体检刷新</div>'
@@ -221,7 +227,7 @@
         '<div class="v2-card" style="margin-top:0"><h2> 当前因子 <span class="tag">' + fs.length + ' 个 · ' + R._f(mf.date) + '</span></h2>' +
         staleTip +
         '<div class="mini" style="margin:6px 0 10px">' + catHtml + '</div>' +
-        '<table><thead><tr><th>因子</th><th>代码</th><th>分类</th><th>方向</th><th style="text-align:right">ICIR60</th><th>状态</th><th>用途</th></tr></thead><tbody>' +
+        '<table><thead><tr><th>因子</th><th>代码</th><th>分类</th><th>方向</th><th style="text-align:right">稳定性(ICIR120)</th><th>状态</th><th>用途</th></tr></thead><tbody>' +
         (rows || '<tr><td colspan="7" class="mini" style="text-align:center;opacity:.6">暂无</td></tr>') + '</tbody></table></div>';
     }).catch(function (e) { box.innerHTML = ' ' + e; });
   }

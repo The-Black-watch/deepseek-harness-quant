@@ -407,6 +407,12 @@ div:empty[id$="-box"]:not(#chain-box) { animation: lw-loading-breathe 1.6s var(-
   .pt-score { font-size:40px !important; }
   /* 通用卡片内边距收敛 */
   .kp { padding:14px !important; }
+  /* ★2026-12-12 手机端摘要卡改块级流式：flex 布局在窄屏会把长 span 挤成窄列、
+     文字溢出卡片右缘被裁切（风格轮动卡 pills 把「EXT 命中时…」说明挤到卡片外）。
+     改块级后 span 按普通文本流换行，pills 自然折行不再裁切；text-wrap:pretty 避免末行单字成行 */
+  .v2-summary { display:block; }
+  .v2-summary .tm { display:block; margin-bottom:4px; }
+  .v2-summary .mini { text-wrap:pretty; }
 }
 @media (max-width: 420px) {
   .pt-kpi, .v2-kpi { grid-template-columns:1fr !important; }
